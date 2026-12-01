@@ -15,6 +15,8 @@ import (
 
 	"youtube-study/internal/ai"
 	"youtube-study/internal/config"
+	"youtube-study/internal/gdrive"
+	"youtube-study/internal/installer"
 	"youtube-study/internal/pipeline"
 	"youtube-study/internal/tools"
 )
@@ -39,7 +41,29 @@ func (a *App) startup(ctx context.Context) {
 
 func (a *App) GetSettings() config.Settings { return config.Load() }
 
-func (a *App) SaveSettings(s config.Settings) error { return config.Save(s) }
+// SaveSettings 儲存設定頁內容。Drive 的用戶端與資料夾快取以磁碟上的為準（由登入／匯入流程管理）。
+func (a *App) SaveSettings(s config.Settings) error {
+	_, err := config.Update(func(cur *config.Settings) {
+		folderID := cur.DriveFolderID
+		if strings.TrimSpace(s.DriveFolder) != cur.DriveFolder {
+			folderID = "" // 改了資料夾名稱 → 重新找
+		}
+		id, secret := cur.DriveClientID, cur.DriveClientSecret
+		*cur = s
+		cur.DriveFolder = strings.TrimSpace(s.DriveFolder)
+		cur.DriveFolderID, cur.DriveClientID, cur.DriveClientSecret = folderID, id, secret
+	})
+	return err
+}
+
+// ClearDriveClient 移除自訂 OAuth 用戶端（改用內建的，或重新匯入）。
+func (a *App) ClearDriveClient() (DriveStatus, error) {
+	_ = gdrive.DeleteToken()
+	_, err := config.Update(func(s *config.Settings) {
+		s.DriveClientID, s.DriveClientSecret, s.DriveFolderID = "", "", ""
+	})
+	return a.GetDriveStatus(), err
+}
 
 func (a *App) ResetProviders() config.Settings {
 	s := config.Load()
@@ -53,10 +77,11 @@ func (a *App) History() []config.HistoryItem { return config.History() }
 // ---------- 環境檢查 ----------
 
 type ToolStatus struct {
-	Name    string `json:"name"`
-	Path    string `json:"path"`
-	Found   bool   `json:"found"`
-	Install string `json:"install"`
+	Name    string           `json:"name"`
+	Path    string           `json:"path"`
+	Found   bool             `json:"found"`
+	Install installer.Method `json:"install"`
+	Managed bool             `json:"managed"` // 由本 app 安裝（在 BinDir）
 }
 
 type EnvReport struct {
@@ -69,27 +94,15 @@ type EnvReport struct {
 	OutputDir string            `json:"outputDir"`
 }
 
-func installHint(name string) string {
-	if runtime.GOOS == "windows" {
-		switch name {
-		case "yt-dlp":
-			return "winget install -e --id yt-dlp.yt-dlp"
-		case "ffmpeg":
-			return "winget install -e --id Gyan.FFmpeg"
-		case "whisper-cli":
-			return `下載 whisper.cpp 的 whisper-bin-x64.zip，解壓到 %USERPROFILE%\.whisper\`
-		}
-	}
-	m := map[string]string{"yt-dlp": "yt-dlp", "ffmpeg": "ffmpeg", "whisper-cli": "whisper-cpp"}
-	return "brew install " + m[name]
-}
-
 func (a *App) CheckEnv() EnvReport {
 	s := config.Load()
 	rep := EnvReport{OS: runtime.GOOS, Arch: runtime.GOARCH, Threads: pipeline.Threads(), OutputDir: s.OutputDir}
-	for _, name := range []string{"yt-dlp", "ffmpeg", "whisper-cli"} {
+	for _, name := range installer.Tools {
 		p := tools.Find(name, s.ToolPaths[name])
-		rep.Tools = append(rep.Tools, ToolStatus{Name: name, Path: p, Found: p != "", Install: installHint(name)})
+		rep.Tools = append(rep.Tools, ToolStatus{
+			Name: name, Path: p, Found: p != "", Install: installer.MethodFor(name),
+			Managed: p != "" && strings.HasPrefix(p, tools.BinDir()),
+		})
 	}
 	rep.Models = tools.ListModels()
 	rep.Providers = ai.Check(s.Providers)
@@ -165,6 +178,10 @@ func (a *App) Start(urls []string) error {
 			wruntime.EventsEmit(a.ctx, "queue-done")
 		}()
 		s := config.Load()
+		var up pipeline.Uploader
+		if d := newDriveUploader(s); d != nil {
+			up = d
+		}
 		if err := os.MkdirAll(s.OutputDir, 0o755); err != nil {
 			wruntime.EventsEmit(a.ctx, "job-error", map[string]any{"index": 0, "error": err.Error()})
 			return
@@ -175,7 +192,7 @@ func (a *App) Start(urls []string) error {
 			}
 			wruntime.EventsEmit(a.ctx, "job-start", map[string]any{"index": i, "total": len(list), "url": url})
 			rep := &emitter{ctx: a.ctx, index: i}
-			res, err := pipeline.Run(ctx, url, s, rep)
+			res, err := pipeline.Run(ctx, url, s, rep, up)
 			if err != nil {
 				if errors.Is(err, context.Canceled) {
 					err = errors.New("已停止")
@@ -185,7 +202,7 @@ func (a *App) Start(urls []string) error {
 			}
 			_ = config.AddHistory(config.HistoryItem{
 				Title: res.Title, URL: url, Path: res.Path, Provider: res.Provider,
-				Source: res.Source, Date: time.Now().Format("2006-01-02 15:04"),
+				Source: res.Source, Date: time.Now().Format("2006-01-02 15:04"), DriveLink: res.DriveLink,
 			})
 			wruntime.EventsEmit(a.ctx, "job-done", map[string]any{"index": i, "result": res})
 		}
@@ -198,6 +215,13 @@ func (a *App) Stop() {
 	defer a.mu.Unlock()
 	if a.cancel != nil {
 		a.cancel()
+	}
+}
+
+// OpenURL 用系統瀏覽器開啟網址（Drive 文件連結）。
+func (a *App) OpenURL(u string) {
+	if strings.HasPrefix(u, "https://") {
+		wruntime.BrowserOpenURL(a.ctx, u)
 	}
 }
 

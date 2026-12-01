@@ -2,12 +2,11 @@ package tools
 
 import (
 	"context"
-	"fmt"
-	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
+
+	"youtube-study/internal/download"
 )
 
 // ModelInfo 描述一個 Whisper 模型。
@@ -84,55 +83,17 @@ func PickModel(preferred string) string {
 	return ""
 }
 
-// DownloadModel 從 Hugging Face 下載模型。先存成 .part，完成後才改名。
+// DownloadModel 從 Hugging Face 下載模型（先存成 .part，完成後才改名）。
 func DownloadModel(ctx context.Context, name string, onProgress func(done, total int64)) (string, error) {
 	dir := ModelDirs()[0]
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
 	dst := filepath.Join(dir, "ggml-"+name+".bin")
-	part := dst + ".part"
 	url := "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-" + name + ".bin"
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
+	if err := download.File(ctx, url, dst, "", onProgress); err != nil {
 		return "", err
 	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("下載失敗：HTTP %d", resp.StatusCode)
-	}
-
-	f, err := os.Create(part)
-	if err != nil {
-		return "", err
-	}
-	pw := &progressWriter{total: resp.ContentLength, cb: onProgress}
-	_, err = io.Copy(io.MultiWriter(f, pw), resp.Body)
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
-		os.Remove(part)
-		return "", err
-	}
-	return dst, os.Rename(part, dst)
-}
-
-type progressWriter struct {
-	done, total, last int64
-	cb                func(done, total int64)
-}
-
-func (p *progressWriter) Write(b []byte) (int, error) {
-	p.done += int64(len(b))
-	if p.cb != nil && (p.done-p.last > 4<<20 || p.done == p.total) {
-		p.last = p.done
-		p.cb(p.done, p.total)
-	}
-	return len(b), nil
+	return dst, nil
 }

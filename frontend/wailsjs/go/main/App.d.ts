@@ -5,15 +5,33 @@ import {config} from '../models';
 
 export function CancelDownload():Promise<void>;
 
+export function CancelInstall():Promise<void>;
+
 export function CheckEnv():Promise<main.EnvReport>;
 
+export function ClearDriveClient():Promise<main.DriveStatus>;
+
 export function DownloadModel(arg1:string):Promise<void>;
+
+export function DriveCancelLogin():Promise<void>;
+
+export function DriveLogin():Promise<main.DriveStatus>;
+
+export function DriveLogout():Promise<main.DriveStatus>;
+
+export function GetDriveStatus():Promise<main.DriveStatus>;
 
 export function GetSettings():Promise<config.Settings>;
 
 export function History():Promise<Array<config.HistoryItem>>;
 
+export function ImportClientSecret():Promise<main.DriveStatus>;
+
+export function InstallTools(arg1:Array<string>):Promise<void>;
+
 export function OpenPath(arg1:string):Promise<void>;
+
+export function OpenURL(arg1:string):Promise<void>;
 
 export function ResetProviders():Promise<config.Settings>;
 
@@ -22,3 +40,5 @@ export function SaveSettings(arg1:config.Settings):Promise<void>;
 export function Start(arg1:Array<string>):Promise<void>;
 
 export function Stop():Promise<void>;
+
+export function UpdateYtDlp():Promise<void>;

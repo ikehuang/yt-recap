@@ -59,7 +59,16 @@
   <section id="tab-env" class="tab">
     <div class="row"><h2>環境檢查</h2><span class="spacer"></span><button id="btn-recheck" class="secondary">重新檢查</button></div>
     <div id="env-sys" class="muted small"></div>
-    <div class="card"><h3>工具</h3><table id="env-tools"></table></div>
+    <div class="card">
+      <div class="row"><h3 style="margin:0">工具</h3><span class="spacer"></span>
+        <button id="btn-install-all" class="primary small" hidden>一鍵安裝缺少的工具</button>
+        <button id="btn-install-cancel" class="secondary small" hidden>取消</button>
+      </div>
+      <table id="env-tools" style="margin-top:8px"></table>
+      <div id="install-status" class="small"></div>
+      <details id="install-log-box" hidden><summary class="small muted">安裝紀錄</summary><pre id="install-log" class="log"></pre></details>
+      <p class="muted small">工具會安裝到 app 自己的資料夾，不需要系統管理員權限；下載的檔案都會驗證 SHA-256。</p>
+    </div>
     <div class="card"><h3>Whisper 模型</h3><table id="env-models"></table><div id="model-progress" class="muted small"></div></div>
     <div class="card"><h3>AI（本機 CLI）</h3><table id="env-ai"></table>
       <p class="muted small">提示詞會從 stdin 傳給 CLI，使用各 CLI 自己的登入狀態，本 app 不保存任何金鑰。第一次使用前請在終端機執行一次該 CLI 完成登入。</p>
@@ -83,6 +92,42 @@
       <label class="check"><input id="s-includeTranscript" type="checkbox"/> 筆記附上完整逐字稿</label>
       <label class="check"><input id="s-keepAudio" type="checkbox"/> 保留音訊與暫存檔</label>
     </div>
+    <div class="card form" id="drive-card">
+      <div class="row"><h3 style="margin:0">Google Drive</h3><span class="spacer"></span><span id="drive-badge" class="muted small"></span></div>
+      <label class="check" style="margin-top:10px"><input id="s-driveEnabled" type="checkbox"/> 完成後上傳到 Google Drive（轉成 Google 文件）</label>
+      <label>資料夾名稱（建立在雲端硬碟根目錄）<input id="s-driveFolder" type="text" placeholder="Study"/></label>
+
+      <div id="drive-client" class="drive-step">
+        <div><strong>1. OAuth 用戶端</strong> <span id="drive-client-state" class="muted small"></span></div>
+        <div class="row">
+          <button id="btn-import-client" class="secondary small">匯入 client_secret.json…</button>
+          <button id="btn-clear-client" class="secondary small" hidden>移除</button>
+          <a href="#" id="link-gcp-help" class="small">如何取得？</a>
+        </div>
+      </div>
+      <div class="drive-step">
+        <div><strong>2. 登入 Google</strong> <span id="drive-login-state" class="muted small"></span></div>
+        <div class="row">
+          <button id="btn-drive-login" class="primary small">登入</button>
+          <button id="btn-drive-cancel" class="secondary small" hidden>取消登入</button>
+          <button id="btn-drive-logout" class="secondary small" hidden>登出</button>
+        </div>
+      </div>
+      <div id="drive-msg" class="small"></div>
+      <div id="gcp-help" class="help small" hidden>
+        <ol>
+          <li>到 Google Cloud Console 建立專案（console.cloud.google.com）。</li>
+          <li>「API 和服務 → 程式庫」搜尋並啟用 <b>Google Drive API</b>。</li>
+          <li>「OAuth 同意畫面」：User type 選「外部」，填 app 名稱與 email；範圍加入 <code>…/auth/drive.file</code>。
+            發布狀態改為「正式版」，否則「測試中」的授權 7 天就會失效。</li>
+          <li>「憑證 → 建立憑證 → OAuth 用戶端 ID」，應用程式類型選 <b>桌面應用程式</b>，下載 JSON。</li>
+          <li>回到這裡按「匯入 client_secret.json…」，再按「登入」。</li>
+        </ol>
+        <p class="muted">本 app 只使用 drive.file 權限：只能存取自己建立的檔案，看不到你雲端硬碟裡的其他內容。
+          因此不會沿用你手動建立的 Study 資料夾，而是建立一個 app 專用的同名資料夾。</p>
+      </div>
+    </div>
+
     <details class="card">
       <summary>進階：AI CLI 參數（JSON）</summary>
       <p class="muted small">可以修改指令、參數或分段門檻。例如在 Claude 的 args 加上 <code>"--model", "sonnet"</code>。</p>

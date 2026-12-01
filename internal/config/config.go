@@ -22,16 +22,24 @@ type Settings struct {
 	Provider          string            `json:"provider"`          // claude / gemini / codex
 	Providers         []ai.Provider     `json:"providers"`
 	ToolPaths         map[string]string `json:"toolPaths"` // 手動指定 yt-dlp / ffmpeg / whisper-cli 路徑
+
+	// Google Drive
+	DriveEnabled      bool   `json:"driveEnabled"`
+	DriveFolder       string `json:"driveFolder"`       // 雲端硬碟根目錄下的資料夾名稱，預設 Study
+	DriveFolderID     string `json:"driveFolderId"`     // 快取，失效時自動重找
+	DriveClientID     string `json:"driveClientId"`     // 空白 = 使用內建用戶端（若有）
+	DriveClientSecret string `json:"driveClientSecret"` // 桌面應用程式的 secret 依 Google 文件不屬機密
 }
 
 // HistoryItem 是一筆處理紀錄。
 type HistoryItem struct {
-	Title    string `json:"title"`
-	URL      string `json:"url"`
-	Path     string `json:"path"`
-	Provider string `json:"provider"`
-	Source   string `json:"source"` // Whisper / YouTube 字幕
-	Date     string `json:"date"`
+	Title     string `json:"title"`
+	URL       string `json:"url"`
+	Path      string `json:"path"`
+	Provider  string `json:"provider"`
+	Source    string `json:"source"` // Whisper / YouTube 字幕
+	Date      string `json:"date"`
+	DriveLink string `json:"driveLink,omitempty"`
 }
 
 const maxHistory = 20
@@ -51,6 +59,7 @@ func Default() Settings {
 		IncludeTranscript: true,
 		Provider:          "claude",
 		Providers:         ai.Defaults(),
+		DriveFolder:       "Study",
 		ToolPaths:         map[string]string{},
 	}
 }
@@ -76,6 +85,9 @@ func Load() Settings {
 	if s.ToolPaths == nil {
 		s.ToolPaths = map[string]string{}
 	}
+	if s.DriveFolder == "" {
+		s.DriveFolder = "Study"
+	}
 	return s
 }
 
@@ -84,6 +96,13 @@ func Save(s Settings) error {
 	mu.Lock()
 	defer mu.Unlock()
 	return writeJSON(settingsPath(), s)
+}
+
+// Update 讀取最新設定、修改後寫回（避免背景工作覆蓋使用者剛儲存的設定）。
+func Update(fn func(*Settings)) (Settings, error) {
+	s := Load()
+	fn(&s)
+	return s, Save(s)
 }
 
 // FindProvider 依 ID 找供應商設定。

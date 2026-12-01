@@ -6,12 +6,36 @@ export function CancelDownload() {
   return window['go']['main']['App']['CancelDownload']();
 }
 
+export function CancelInstall() {
+  return window['go']['main']['App']['CancelInstall']();
+}
+
 export function CheckEnv() {
   return window['go']['main']['App']['CheckEnv']();
 }
 
+export function ClearDriveClient() {
+  return window['go']['main']['App']['ClearDriveClient']();
+}
+
 export function DownloadModel(arg1) {
   return window['go']['main']['App']['DownloadModel'](arg1);
+}
+
+export function DriveCancelLogin() {
+  return window['go']['main']['App']['DriveCancelLogin']();
+}
+
+export function DriveLogin() {
+  return window['go']['main']['App']['DriveLogin']();
+}
+
+export function DriveLogout() {
+  return window['go']['main']['App']['DriveLogout']();
+}
+
+export function GetDriveStatus() {
+  return window['go']['main']['App']['GetDriveStatus']();
 }
 
 export function GetSettings() {
@@ -22,8 +46,20 @@ export function History() {
   return window['go']['main']['App']['History']();
 }
 
+export function ImportClientSecret() {
+  return window['go']['main']['App']['ImportClientSecret']();
+}
+
+export function InstallTools(arg1) {
+  return window['go']['main']['App']['InstallTools'](arg1);
+}
+
 export function OpenPath(arg1) {
   return window['go']['main']['App']['OpenPath'](arg1);
+}
+
+export function OpenURL(arg1) {
+  return window['go']['main']['App']['OpenURL'](arg1);
 }
 
 export function ResetProviders() {
@@ -40,4 +76,8 @@ export function Start(arg1) {
 
 export function Stop() {
   return window['go']['main']['App']['Stop']();
+}
+
+export function UpdateYtDlp() {
+  return window['go']['main']['App']['UpdateYtDlp']();
 }

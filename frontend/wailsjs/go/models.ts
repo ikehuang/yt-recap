@@ -64,6 +64,7 @@ export namespace config {
 	    provider: string;
 	    source: string;
 	    date: string;
+	    driveLink?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new HistoryItem(source);
@@ -77,6 +78,7 @@ export namespace config {
 	        this.provider = source["provider"];
 	        this.source = source["source"];
 	        this.date = source["date"];
+	        this.driveLink = source["driveLink"];
 	    }
 	}
 	export class Settings {
@@ -89,6 +91,11 @@ export namespace config {
 	    provider: string;
 	    providers: ai.Provider[];
 	    toolPaths: Record<string, string>;
+	    driveEnabled: boolean;
+	    driveFolder: string;
+	    driveFolderId: string;
+	    driveClientId: string;
+	    driveClientSecret: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -105,6 +112,11 @@ export namespace config {
 	        this.provider = source["provider"];
 	        this.providers = this.convertValues(source["providers"], ai.Provider);
 	        this.toolPaths = source["toolPaths"];
+	        this.driveEnabled = source["driveEnabled"];
+	        this.driveFolder = source["driveFolder"];
+	        this.driveFolderId = source["driveFolderId"];
+	        this.driveClientId = source["driveClientId"];
+	        this.driveClientSecret = source["driveClientSecret"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -128,13 +140,57 @@ export namespace config {
 
 }
 
+export namespace installer {
+	
+	export class Method {
+	    kind: string;
+	    detail: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Method(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.detail = source["detail"];
+	    }
+	}
+
+}
+
 export namespace main {
 	
+	export class DriveStatus {
+	    enabled: boolean;
+	    configured: boolean;
+	    builtinClient: boolean;
+	    loggedIn: boolean;
+	    email: string;
+	    folder: string;
+	    error: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new DriveStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.enabled = source["enabled"];
+	        this.configured = source["configured"];
+	        this.builtinClient = source["builtinClient"];
+	        this.loggedIn = source["loggedIn"];
+	        this.email = source["email"];
+	        this.folder = source["folder"];
+	        this.error = source["error"];
+	    }
+	}
 	export class ToolStatus {
 	    name: string;
 	    path: string;
 	    found: boolean;
-	    install: string;
+	    install: installer.Method;
+	    managed: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new ToolStatus(source);
@@ -145,8 +201,27 @@ export namespace main {
 	        this.name = source["name"];
 	        this.path = source["path"];
 	        this.found = source["found"];
-	        this.install = source["install"];
+	        this.install = this.convertValues(source["install"], installer.Method);
+	        this.managed = source["managed"];
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class EnvReport {
 	    os: string;
