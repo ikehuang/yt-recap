@@ -1,0 +1,458 @@
+<title>YouTube 學習筆記安裝指南</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: 單欄文件，左側固定的步驟編號軌；圖表在可橫向捲動的框內。配色沿用 app 本身的橘色重點。 */
+:root {
+  --bg: #f5f6f4;
+  --surface: #ffffff;
+  --fg: #1b1e1d;
+  --muted: #5d6460;
+  --line: #d9ddd8;
+  --accent: #c2410c;
+  --accent-soft: #fbe7dc;
+  --code-bg: #eceeea;
+  --ok: #15803d;
+  --warn: #a16207;
+  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-display: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141716; --surface: #1d211f; --fg: #e9ece9; --muted: #a3aaa5; --line: #333936;
+    --accent: #fb8a4c; --accent-soft: #3a2519; --code-bg: #262b28; --ok: #4ade80; --warn: #facc15;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141716; --surface: #1d211f; --fg: #e9ece9; --muted: #a3aaa5; --line: #333936;
+  --accent: #fb8a4c; --accent-soft: #3a2519; --code-bg: #262b28; --ok: #4ade80; --warn: #facc15;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font: 16px/1.75 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 880px; margin: 0 auto; padding-block: 48px 96px; display: grid; gap: 56px; }
+
+header { display: grid; gap: 14px; }
+.eyebrow { font-size: 13px; letter-spacing: .12em; color: var(--accent); font-weight: 700; }
+h1 { font: 900 clamp(30px, 5vw, 44px)/1.2 var(--font-display); margin: 0; text-wrap: balance; }
+.lede { font-size: 18px; color: var(--muted); max-width: 40em; margin: 0; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-size: 13px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); background: var(--surface); }
+
+h2 { font: 700 26px/1.35 var(--font-display); margin: 0 0 6px; text-wrap: balance; }
+h3 { font: 700 18px/1.4 var(--font-display); margin: 0; }
+section { display: grid; gap: 18px; }
+section > p, .prose { max-width: 40em; margin: 0; }
+.sub { color: var(--muted); margin: 0; max-width: 40em; }
+
+figure { margin: 0; display: grid; gap: 10px; }
+.diagram { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; overflow-x: auto; color: var(--fg); }
+.diagram svg { display: block; width: 100%; min-width: 760px; height: auto; font-family: var(--font-body); }
+figcaption { font-size: 14px; color: var(--muted); max-width: 46em; }
+svg .box { fill: var(--surface); stroke: currentColor; stroke-width: 1.4; }
+svg .box.soft { fill: var(--code-bg); stroke: var(--line); }
+svg .box.hot { fill: var(--accent-soft); stroke: var(--accent); }
+svg .box.opt { stroke-dasharray: 5 4; }
+svg .t { fill: currentColor; font-size: 14px; font-weight: 500; }
+svg .s { fill: var(--muted); font-size: 12px; }
+svg .lbl { fill: var(--muted); font-size: 12px; }
+svg .lbl.hot { fill: var(--accent); font-weight: 700; }
+svg .edge { fill: none; stroke: currentColor; stroke-width: 1.4; }
+svg .edge.hot { stroke: var(--accent); stroke-width: 2; }
+svg .edge.opt { stroke-dasharray: 5 4; }
+svg .region { fill: none; stroke: var(--line); stroke-width: 1.4; stroke-dasharray: 6 5; }
+svg .rlbl { fill: var(--muted); font-size: 13px; font-weight: 700; letter-spacing: .08em; }
+svg .arrow { fill: currentColor; }
+svg .arrow.hot { fill: var(--accent); }
+
+.features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 560px) { .features { grid-template-columns: 1fr; } }
+.feature { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: grid; gap: 4px; align-content: start; }
+.feature p { margin: 0; font-size: 15px; color: var(--muted); }
+
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { text-align: left; padding: 10px 14px; border-top: 1px solid var(--line); vertical-align: top; }
+thead th { border-top: none; font-size: 13px; letter-spacing: .06em; color: var(--muted); font-weight: 700; background: var(--code-bg); }
+td:first-child { font-weight: 500; white-space: nowrap; }
+.num { font-variant-numeric: tabular-nums; }
+
+ol.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; counter-reset: step; }
+ol.steps > li { counter-increment: step; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 0 16px; padding-bottom: 32px; position: relative; }
+ol.steps > li::before {
+  content: counter(step); width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent); color: var(--bg); font: 700 15px/1 var(--font-mono); margin-left: 6px;
+}
+ol.steps > li::after { content: ""; position: absolute; left: 21px; top: 36px; bottom: 4px; width: 2px; background: var(--line); }
+ol.steps > li:last-child::after { display: none; }
+.step-body { display: grid; gap: 10px; min-width: 0; }
+.step-body p { margin: 0; }
+.opt-tag { font-size: 12px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; margin-left: 8px; vertical-align: 2px; }
+
+.platforms { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.platform { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 12px 14px; display: grid; gap: 8px; min-width: 0; align-content: start; }
+.platform h4 { margin: 0; font-size: 13px; letter-spacing: .08em; color: var(--accent); }
+.platform p, .platform ul { margin: 0; font-size: 15px; }
+.platform ul { padding-left: 1.2em; }
+
+.cmd { position: relative; background: var(--code-bg); border-radius: 8px; min-width: 0; }
+.cmd pre { margin: 0; padding: 10px 76px 10px 12px; overflow-x: auto; font: 13px/1.6 var(--font-mono); white-space: pre; }
+.cmd button {
+  position: absolute; top: 6px; right: 6px; font: 600 12px var(--font-body); padding: 3px 10px; border-radius: 6px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer;
+}
+.cmd button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code { font: 0.88em var(--font-mono); background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+
+.note { border-left: 3px solid var(--warn); background: var(--surface); padding: 10px 14px; border-radius: 0 8px 8px 0; font-size: 15px; margin: 0; }
+.note strong { color: var(--warn); }
+
+footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); padding-top: 18px; }
+@media (max-width: 520px) {
+  body { font-size: 15px; }
+  ol.steps > li { grid-template-columns: 36px minmax(0, 1fr); gap: 0 10px; }
+  ol.steps > li::before { margin-left: 2px; }
+  ol.steps > li::after { left: 17px; }
+}
+</style>
+
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">安裝說明 · macOS / Windows 11</div>
+  <h1>YouTube 學習筆記</h1>
+  <p class="lede">貼上 YouTube 網址，app 會在你的電腦上下載與轉錄，交給你選的 AI 整理成繁體中文學習筆記，存成 Markdown，並可選擇上傳成 Google 文件。</p>
+  <div class="meta">
+    <span class="chip">Go + Wails 桌面 app</span>
+    <span class="chip">不需安裝 Claude 桌面版</span>
+    <span class="chip">Claude · Gemini · ChatGPT</span>
+  </div>
+</header>
+
+<section aria-labelledby="what">
+  <div>
+    <h2 id="what">程式做什麼</h2>
+    <p class="sub">每支影片依序經過下面的步驟。有人工字幕的影片會跳過整段 Whisper 轉錄，幾秒就能進入整理。</p>
+  </div>
+
+  <figure>
+    <div class="diagram">
+      <svg viewBox="0 0 960 360" role="img" aria-label="處理流程：網址經 yt-dlp 讀取影片資訊；有人工字幕就直接轉成文字，否則下載音訊、轉成 16 kHz、用 whisper-cli 轉錄；逐字稿交給 AI CLI 整理成筆記，存成本機 .md，再選擇上傳成 Google 文件。">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow hot" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+
+        <!-- 第一列：輸入與判斷 -->
+        <rect class="box" x="20" y="98" width="120" height="44" rx="8"/>
+        <text class="t" x="80" y="125" text-anchor="middle">YouTube 網址</text>
+
+        <rect class="box" x="180" y="98" width="140" height="44" rx="8"/>
+        <text class="t" x="250" y="118" text-anchor="middle">讀取影片資訊</text>
+        <text class="s" x="250" y="134" text-anchor="middle">yt-dlp</text>
+
+        <polygon class="box" points="360,120 420,88 480,120 420,152"/>
+        <text class="t" x="420" y="125" text-anchor="middle">人工字幕？</text>
+
+        <path class="edge" d="M140,120 H178" marker-end="url(#ah)"/>
+        <path class="edge" d="M320,120 H358" marker-end="url(#ah)"/>
+
+        <!-- 上方分支：字幕 -->
+        <path class="edge" d="M420,88 V40 H538" marker-end="url(#ah)"/>
+        <text class="lbl" x="432" y="66">有</text>
+        <rect class="box" x="540" y="18" width="380" height="44" rx="8"/>
+        <text class="t" x="730" y="38" text-anchor="middle">下載字幕 → 去除時間碼成純文字</text>
+        <text class="s" x="730" y="54" text-anchor="middle">約數秒</text>
+
+        <!-- 下方分支：Whisper -->
+        <path class="edge" d="M420,152 V200 H538" marker-end="url(#ah)"/>
+        <text class="lbl" x="432" y="182">沒有</text>
+        <rect class="box" x="540" y="178" width="110" height="44" rx="8"/>
+        <text class="t" x="595" y="198" text-anchor="middle">下載音訊</text>
+        <text class="s" x="595" y="214" text-anchor="middle">yt-dlp</text>
+        <path class="edge" d="M650,200 H668" marker-end="url(#ah)"/>
+        <rect class="box" x="670" y="178" width="120" height="44" rx="8"/>
+        <text class="t" x="730" y="198" text-anchor="middle">轉 16 kHz</text>
+        <text class="s" x="730" y="214" text-anchor="middle">ffmpeg</text>
+        <path class="edge" d="M790,200 H808" marker-end="url(#ah)"/>
+        <rect class="box" x="810" y="178" width="110" height="44" rx="8"/>
+        <text class="t" x="865" y="198" text-anchor="middle">本機轉錄</text>
+        <text class="s" x="865" y="214" text-anchor="middle">whisper-cli</text>
+
+        <!-- 匯流到 AI -->
+        <path class="edge" d="M920,40 H945 V322 H922" marker-end="url(#ah)"/>
+        <path class="edge" d="M920,200 H945"/>
+        <text class="lbl" x="936" y="262" text-anchor="end">逐字稿</text>
+
+        <!-- 第二列：整理與輸出（由右往左） -->
+        <rect class="box hot" x="740" y="300" width="180" height="44" rx="8"/>
+        <text class="t" x="830" y="320" text-anchor="middle">AI 整理筆記</text>
+        <text class="s" x="830" y="336" text-anchor="middle">Claude / Gemini / ChatGPT</text>
+
+        <path class="edge" d="M740,322 H682" marker-end="url(#ah)"/>
+        <rect class="box" x="500" y="300" width="180" height="44" rx="8"/>
+        <text class="t" x="590" y="320" text-anchor="middle">存成本機 .md</text>
+        <text class="s" x="590" y="336" text-anchor="middle">~/YouTube-Study/</text>
+
+        <path class="edge opt" d="M500,322 H442" marker-end="url(#ah)"/>
+        <text class="lbl" x="471" y="314" text-anchor="middle">選用</text>
+        <rect class="box opt" x="260" y="300" width="180" height="44" rx="8"/>
+        <text class="t" x="350" y="320" text-anchor="middle">上傳成 Google 文件</text>
+        <text class="s" x="350" y="336" text-anchor="middle">雲端硬碟 / Study</text>
+      </svg>
+    </div>
+    <figcaption>處理一支影片的步驟。字幕或 Whisper 二擇一產生逐字稿；Google Drive 上傳失敗時，本機的 .md 仍會保留。</figcaption>
+  </figure>
+
+  <figure>
+    <div class="diagram">
+      <svg viewBox="0 0 960 330" role="img" aria-label="資料流向：音訊在你的電腦上轉錄，送到 AI 服務的只有逐字稿文字；Google 文件由 app 用存在系統鑰匙圈的權杖上傳。">
+        <defs>
+          <marker id="bh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="bhh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow hot" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+
+        <rect class="region" x="10" y="10" width="600" height="310" rx="14"/>
+        <text class="rlbl" x="28" y="34">你的電腦</text>
+        <rect class="region" x="660" y="10" width="290" height="310" rx="14"/>
+        <text class="rlbl" x="678" y="34">網路服務</text>
+
+        <!-- 電腦內 -->
+        <rect class="box" x="40" y="52" width="200" height="56" rx="8"/>
+        <text class="t" x="140" y="76" text-anchor="middle">YouTube 學習筆記</text>
+        <text class="s" x="140" y="94" text-anchor="middle">app</text>
+
+        <rect class="box soft" x="320" y="52" width="250" height="56" rx="8"/>
+        <text class="t" x="445" y="76" text-anchor="middle">yt-dlp · ffmpeg · whisper-cli</text>
+        <text class="s" x="445" y="94" text-anchor="middle">裝在 app 自己的資料夾</text>
+
+        <rect class="box soft" x="320" y="152" width="250" height="56" rx="8"/>
+        <text class="t" x="445" y="176" text-anchor="middle">AI CLI</text>
+        <text class="s" x="445" y="194" text-anchor="middle">使用 CLI 自己的登入</text>
+
+        <rect class="box soft" x="40" y="152" width="200" height="56" rx="8"/>
+        <text class="t" x="140" y="176" text-anchor="middle">筆記 .md</text>
+        <text class="s" x="140" y="194" text-anchor="middle">~/YouTube-Study</text>
+
+        <rect class="box soft" x="40" y="252" width="200" height="56" rx="8"/>
+        <text class="t" x="140" y="276" text-anchor="middle">Google 登入權杖</text>
+        <text class="s" x="140" y="294" text-anchor="middle">系統鑰匙圈</text>
+
+        <path class="edge" d="M240,80 H318" marker-end="url(#bh)"/>
+        <text class="lbl" x="279" y="72" text-anchor="middle">執行</text>
+        <path class="edge" d="M240,96 H270 V180 H318" marker-end="url(#bh)"/>
+        <text class="lbl" x="278" y="140">送出提示</text>
+        <path class="edge" d="M140,108 V150" marker-end="url(#bh)"/>
+        <text class="lbl" x="150" y="134">寫入</text>
+
+        <!-- 雲端 -->
+        <rect class="box" x="690" y="52" width="230" height="56" rx="8"/>
+        <text class="t" x="805" y="85" text-anchor="middle">YouTube</text>
+
+        <rect class="box" x="690" y="152" width="230" height="56" rx="8"/>
+        <text class="t" x="805" y="176" text-anchor="middle">AI 服務</text>
+        <text class="s" x="805" y="194" text-anchor="middle">Anthropic / Google / OpenAI</text>
+
+        <rect class="box" x="690" y="252" width="230" height="56" rx="8"/>
+        <text class="t" x="805" y="276" text-anchor="middle">Google Drive</text>
+        <text class="s" x="805" y="294" text-anchor="middle">只能存取 app 建立的檔案</text>
+
+        <path class="edge" d="M690,80 H572" marker-end="url(#bh)"/>
+        <text class="lbl" x="631" y="72" text-anchor="middle">影片、字幕</text>
+        <path class="edge hot" d="M570,180 H688" marker-end="url(#bhh)"/>
+        <text class="lbl hot" x="629" y="172" text-anchor="middle">只送文字</text>
+        <path class="edge" d="M240,280 H688" marker-end="url(#bh)"/>
+        <text class="lbl" x="464" y="272" text-anchor="middle">上傳筆記（drive.file 權限）</text>
+      </svg>
+    </div>
+    <figcaption>資料流向。音訊只在你的電腦上轉錄，送到 AI 服務的是逐字稿文字；AI 金鑰由各 CLI 自己保管，Google 登入權杖存在系統鑰匙圈，app 的設定檔裡沒有任何密碼。</figcaption>
+  </figure>
+
+  <div class="features">
+    <div class="feature"><h3>多支影片排隊</h3><p>一行貼一個網址，依序處理；單支失敗不影響下一支，可隨時停止。</p></div>
+    <div class="feature"><h3>三家 AI 可切換</h3><p>Claude Code、Gemini CLI、Codex CLI。逐字稿太長時自動分段整理再合併。</p></div>
+    <div class="feature"><h3>一鍵安裝工具</h3><p>缺少的 yt-dlp、ffmpeg、whisper 可在 app 內安裝，每個下載都驗證 SHA-256。</p></div>
+    <div class="feature"><h3>固定的筆記格式</h3><p>一句話重點、重點摘要、詳細筆記、關鍵名詞、應用做法、延伸問題，可附完整逐字稿。</p></div>
+  </div>
+</section>
+
+<section aria-labelledby="req">
+  <h2 id="req">系統需求</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>項目</th><th>macOS</th><th>Windows</th></tr></thead>
+      <tbody>
+        <tr><td>作業系統</td><td>macOS 11 以上（Apple Silicon 或 Intel）</td><td>Windows 11（或 10 1803 以上），x64 或 ARM64</td></tr>
+        <tr><td>系統元件</td><td>Homebrew（用來安裝 ffmpeg、whisper）</td><td>WebView2（Windows 11 內建）</td></tr>
+        <tr><td>磁碟空間</td><td colspan="2">工具約 200 MB，加上 Whisper 模型 0.5–1.6 GB</td></tr>
+        <tr><td>AI</td><td colspan="2">至少一個 AI CLI 並完成登入（Gemini、Codex 需要 Node.js 18 以上）</td></tr>
+        <tr><td>網路</td><td colspan="2">下載影片、呼叫 AI、上傳 Drive 時需要</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section aria-labelledby="install">
+  <h2 id="install">安裝步驟</h2>
+
+  <ol class="steps">
+    <li><div class="step-body">
+      <h3>取得 app</h3>
+      <p>目前沒有發佈安裝檔，需要從原始碼建置一次（需要 Go 1.23 以上、Node.js 18 以上）。GitHub repo 目前是私人的，需要存取權限。</p>
+      <div class="cmd"><pre>go install github.com/wailsapp/wails/v2/cmd/wails@latest
+git clone https://github.com/ikehuang/youtube-study.git
+cd youtube-study</pre><button type="button" data-copy>複製</button></div>
+      <div class="platforms">
+        <div class="platform"><h4>MACOS</h4>
+          <div class="cmd"><pre>wails build</pre><button type="button" data-copy>複製</button></div>
+          <p>產出 <code>build/bin/youtube-study.app</code>，拖到「應用程式」資料夾。</p>
+        </div>
+        <div class="platform"><h4>WINDOWS</h4>
+          <div class="cmd"><pre>wails build -platform windows/amd64</pre><button type="button" data-copy>複製</button></div>
+          <p>產出 <code>build\bin\YouTubeStudy.exe</code>。ARM 電腦改用 <code>windows/arm64</code>。也可以在 Mac 上交叉編譯後複製過去。</p>
+        </div>
+      </div>
+    </div></li>
+
+    <li><div class="step-body">
+      <h3>第一次開啟</h3>
+      <div class="platforms">
+        <div class="platform"><h4>MACOS</h4><p>app 沒有經過 Apple 公證，第一次請在 Finder 對 app 按右鍵 →「打開」→ 再按「打開」。之後就能正常雙擊開啟。</p></div>
+        <div class="platform"><h4>WINDOWS</h4><p>執行檔沒有簽章，SmartScreen 會顯示「Windows 已保護您的電腦」。按「其他資訊」→「仍要執行」。</p></div>
+      </div>
+    </div></li>
+
+    <li><div class="step-body">
+      <h3>安裝 yt-dlp、ffmpeg、whisper</h3>
+      <p>到 app 的「環境檢查」分頁，按「一鍵安裝缺少的工具」。工具會裝在 app 自己的資料夾，不需要系統管理員權限。</p>
+      <div class="platforms">
+        <div class="platform"><h4>MACOS</h4>
+          <p>有 Homebrew 時用 brew 安裝。沒有的話，先在終端機安裝 Homebrew：</p>
+          <div class="cmd"><pre>/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"</pre><button type="button" data-copy>複製</button></div>
+        </div>
+        <div class="platform"><h4>WINDOWS</h4><p>直接從 GitHub 與 gyan.dev 下載，不需要 winget。ARM 電腦會自動選 ARM 版的 whisper 與 yt-dlp。</p></div>
+      </div>
+    </div></li>
+
+    <li><div class="step-body">
+      <h3>下載 Whisper 模型</h3>
+      <p>在「環境檢查」的 Whisper 模型區按「下載」。有人工字幕的影片用不到模型，但大部分影片需要。</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>電腦</th><th>建議模型</th><th class="num">1 小時影片約需</th></tr></thead>
+          <tbody>
+            <tr><td>Mac（Apple Silicon）</td><td>large-v3-turbo（1.6 GB）</td><td class="num">10–20 分鐘</td></tr>
+            <tr><td>Windows 筆電（CPU）</td><td>small（466 MB）</td><td class="num">15–30 分鐘</td></tr>
+            <tr><td>Windows 筆電（CPU）</td><td>medium-q5_0（514 MB），較準但較慢</td><td class="num">40–80 分鐘</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="sub">時間只是概估，依電腦差異很大。轉錄長影片時請插電，並避免電腦進入睡眠。</p>
+    </div></li>
+
+    <li><div class="step-body">
+      <h3>安裝並登入一個 AI CLI</h3>
+      <p>app 透過你電腦上的 AI CLI 整理筆記，用的是 CLI 自己的登入（訂閱或 API 金鑰）。安裝後在終端機執行一次該指令，完成登入。</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>AI</th><th>安裝指令</th><th>登入</th></tr></thead>
+          <tbody>
+            <tr><td>Claude</td><td>macOS：<code>curl -fsSL https://claude.ai/install.sh | bash</code><br>Windows PowerShell：<code>irm https://claude.ai/install.ps1 | iex</code></td><td><code>claude</code></td></tr>
+            <tr><td>Gemini</td><td><code>npm install -g @google/gemini-cli</code></td><td><code>gemini</code></td></tr>
+            <tr><td>ChatGPT</td><td><code>npm install -g @openai/codex</code></td><td><code>codex</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>回到 app 按「重新檢查」，裝好的 AI 會顯示「已安裝」。在「處理」分頁的 AI 選單選擇要用哪一個。</p>
+    </div></li>
+
+    <li><div class="step-body">
+      <h3>連接 Google Drive<span class="opt-tag">選用</span></h3>
+      <p>不設定也可以使用，筆記會存在本機。要上傳成 Google 文件，需要一個 Google Cloud 的 OAuth 用戶端（每位發佈者做一次）：</p>
+      <ol class="prose">
+        <li>到 Google Cloud Console 建立專案，在「API 和服務 → 程式庫」啟用 <strong>Google Drive API</strong>。</li>
+        <li>設定「OAuth 同意畫面」：選「外部」，範圍加入 <code>…/auth/drive.file</code>，<strong>發布狀態改為「正式版」</strong>。</li>
+        <li>「憑證 → 建立憑證 → OAuth 用戶端 ID」，類型選 <strong>桌面應用程式</strong>，下載 JSON。</li>
+        <li>在 app 的「設定 → Google Drive」按「匯入 client_secret.json…」，再按「登入」，在瀏覽器完成授權。</li>
+      </ol>
+      <p class="note"><strong>注意：</strong>發布狀態留在「測試中」的話，Google 的授權 7 天後就會失效，需要重新登入。</p>
+      <p class="sub">app 只使用 drive.file 權限，看不到你雲端硬碟裡的其他檔案，因此會在根目錄建立一個 app 專用的「Study」資料夾，不會沿用你手動建立的同名資料夾。</p>
+    </div></li>
+
+    <li><div class="step-body">
+      <h3>開始使用</h3>
+      <p>在「處理」分頁貼上 YouTube 網址（一行一個），選擇 AI，按「開始」。完成後可以直接開啟本機筆記或 Drive 文件；「歷史紀錄」保留最近 20 筆。</p>
+    </div></li>
+  </ol>
+</section>
+
+<section aria-labelledby="trouble">
+  <h2 id="trouble">常見問題</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>狀況</th><th>處理方式</th></tr></thead>
+      <tbody>
+        <tr><td>「讀取影片資訊」失敗</td><td>YouTube 常改版。到「環境檢查」按 yt-dlp 旁的「更新」後再試。</td></tr>
+        <tr><td>AI「尚未登入」</td><td>在終端機執行一次該 CLI（<code>claude</code>、<code>gemini</code> 或 <code>codex</code>）完成登入。</td></tr>
+        <tr><td>AI 整理失敗</td><td>逐字稿已經保存在 <code>~/YouTube-Study/.work/&lt;影片 ID&gt;/transcript.txt</code>，不會遺失。</td></tr>
+        <tr><td>Drive「登入已失效」</td><td>到「設定」重新登入。若每週都失效，表示 OAuth 同意畫面還在「測試中」，請改為「正式版」。</td></tr>
+        <tr><td>「尚未啟用 Google Drive API」</td><td>到 Google Cloud Console 的「API 和服務 → 程式庫」啟用 Google Drive API。</td></tr>
+        <tr><td>轉錄太慢</td><td>在「設定」把 Whisper 模型改成 <code>small</code>，或優先選有字幕的影片。</td></tr>
+        <tr><td>處理到一半中斷</td><td>關閉 app 視窗會停止所有處理，長影片轉錄期間請保持 app 開啟。</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section aria-labelledby="where">
+  <h2 id="where">檔案放在哪裡</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>內容</th><th>macOS</th><th>Windows</th></tr></thead>
+      <tbody>
+        <tr><td>筆記</td><td><code>~/YouTube-Study/</code></td><td><code>%USERPROFILE%\YouTube-Study\</code></td></tr>
+        <tr><td>設定、歷史紀錄</td><td><code>~/Library/Application Support/YouTubeStudy/</code></td><td><code>%APPDATA%\YouTubeStudy\</code></td></tr>
+        <tr><td>app 安裝的工具</td><td>同上資料夾的 <code>bin/</code></td><td>同上資料夾的 <code>bin\</code></td></tr>
+        <tr><td>Whisper 模型</td><td><code>~/.whisper-models/</code></td><td><code>%USERPROFILE%\.whisper-models\</code></td></tr>
+        <tr><td>Google 登入權杖</td><td>鑰匙圈（YouTubeStudy）</td><td>認證管理員（YouTubeStudy）</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<footer>
+  目前狀態：已在 macOS 上完整測試（字幕／Whisper → Claude → 本機 .md）。Windows 版可以編譯，但尚未在 Windows 11 實機測試；Google Drive 上傳、Gemini 與 ChatGPT 摘要尚未以真實帳號測試。
+</footer>
+</div>
+
+<script>
+document.querySelectorAll('[data-copy]').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const pre = btn.parentElement.querySelector('pre');
+    const text = pre.textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      btn.textContent = '已複製';
+    } catch (e) {
+      const range = document.createRange();
+      range.selectNodeContents(pre);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      btn.textContent = '已選取';
+    }
+    setTimeout(() => { btn.textContent = '複製'; }, 1800);
+  });
+});
+</script>

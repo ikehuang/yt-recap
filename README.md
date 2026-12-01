@@ -3,6 +3,8 @@
 貼上 YouTube 網址 → 本機下載與轉錄 → AI CLI 產生繁體中文學習筆記 → 存成本機 `.md`，並上傳成 Google 文件。
 不需要安裝 Claude 桌面版，可以打包成 macOS `.app` 和 Windows `.exe`。
 
+使用者安裝說明（含功能流程圖）：[docs/install-guide.html](docs/install-guide.html)，線上版：https://claude.ai/artifact/F2Fk3GCXSfwaDDZ7q5jZfX （私人頁面，需分享後他人才能開啟）。
+
 ## 開發
 
 需要：Go 1.23+、Node 18+、Wails v2（`go install github.com/wailsapp/wails/v2/cmd/wails@latest`）
