@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8"/>
+  <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+  <title>YouTube 學習筆記</title>
+</head>
+<body>
+<header class="topbar" style="--wails-draggable:drag">
+  <h1>YouTube 學習筆記</h1>
+  <nav class="tabs" style="--wails-draggable:no-drag">
+    <button data-tab="run" class="active">處理</button>
+    <button data-tab="env">環境檢查</button>
+    <button data-tab="settings">設定</button>
+    <button data-tab="history">歷史紀錄</button>
+  </nav>
+</header>
+
+<main>
+  <!-- 處理 -->
+  <section id="tab-run" class="tab active">
+    <div class="card">
+      <label for="urls">YouTube 網址（一行一個）</label>
+      <textarea id="urls" rows="3" placeholder="https://www.youtube.com/watch?v=..."></textarea>
+      <div class="row">
+        <label class="inline">AI
+          <select id="quick-provider"></select>
+        </label>
+        <span class="spacer"></span>
+        <button id="btn-stop" class="secondary" disabled>停止</button>
+        <button id="btn-start" class="primary">開始</button>
+      </div>
+    </div>
+
+    <div class="card" id="job-card" hidden>
+      <div class="row">
+        <strong id="job-title">—</strong>
+        <span class="spacer"></span>
+        <span id="job-count" class="muted"></span>
+      </div>
+      <ol id="steps" class="steps"></ol>
+      <div class="progress"><div id="bar"></div></div>
+      <div id="progress-label" class="muted small"></div>
+      <div id="job-result" class="result" hidden></div>
+    </div>
+
+    <div class="card" id="summary-card" hidden>
+      <h2>摘要預覽</h2>
+      <pre id="summary" class="summary"></pre>
+    </div>
+
+    <details class="card">
+      <summary>執行紀錄</summary>
+      <pre id="log" class="log"></pre>
+    </details>
+  </section>
+
+  <!-- 環境檢查 -->
+  <section id="tab-env" class="tab">
+    <div class="row"><h2>環境檢查</h2><span class="spacer"></span><button id="btn-recheck" class="secondary">重新檢查</button></div>
+    <div id="env-sys" class="muted small"></div>
+    <div class="card"><h3>工具</h3><table id="env-tools"></table></div>
+    <div class="card"><h3>Whisper 模型</h3><table id="env-models"></table><div id="model-progress" class="muted small"></div></div>
+    <div class="card"><h3>AI（本機 CLI）</h3><table id="env-ai"></table>
+      <p class="muted small">提示詞會從 stdin 傳給 CLI，使用各 CLI 自己的登入狀態，本 app 不保存任何金鑰。第一次使用前請在終端機執行一次該 CLI 完成登入。</p>
+    </div>
+  </section>
+
+  <!-- 設定 -->
+  <section id="tab-settings" class="tab">
+    <h2>設定</h2>
+    <div class="card form">
+      <label>輸出資料夾 <input id="s-outputDir" type="text"/></label>
+      <label>語言
+        <select id="s-language">
+          <option value="zh">中文</option><option value="en">英文</option>
+          <option value="ja">日文</option><option value="auto">自動偵測</option>
+        </select>
+      </label>
+      <label>Whisper 模型（名稱或完整路徑，空白 = 自動）<input id="s-whisperModel" type="text" placeholder="例如 small"/></label>
+      <label>AI 供應商 <select id="s-provider"></select></label>
+      <label class="check"><input id="s-useSubtitles" type="checkbox"/> 優先使用 YouTube 人工字幕</label>
+      <label class="check"><input id="s-includeTranscript" type="checkbox"/> 筆記附上完整逐字稿</label>
+      <label class="check"><input id="s-keepAudio" type="checkbox"/> 保留音訊與暫存檔</label>
+    </div>
+    <details class="card">
+      <summary>進階：AI CLI 參數（JSON）</summary>
+      <p class="muted small">可以修改指令、參數或分段門檻。例如在 Claude 的 args 加上 <code>"--model", "sonnet"</code>。</p>
+      <textarea id="s-providers" rows="14" class="mono"></textarea>
+      <div class="row"><span class="spacer"></span><button id="btn-reset-providers" class="secondary">還原預設</button></div>
+    </details>
+    <div class="row"><span id="save-msg" class="muted small"></span><span class="spacer"></span><button id="btn-save" class="primary">儲存</button></div>
+  </section>
+
+  <!-- 歷史 -->
+  <section id="tab-history" class="tab">
+    <h2>歷史紀錄</h2>
+    <ul id="history" class="history"></ul>
+  </section>
+</main>
+<script src="./src/main.js" type="module"></script>
+</body>
+</html>

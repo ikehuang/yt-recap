@@ -1,0 +1,344 @@
+// Package pipeline 是每支影片的處理流程：
+// 影片資訊 → 字幕 / 下載音訊 → 16 kHz WAV → Whisper → AI 摘要 → 本機 .md。
+// （Google Drive 上傳留到第二階段。）
+package pipeline
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"strconv"
+	"strings"
+	"time"
+
+	"youtube-study/internal/ai"
+	"youtube-study/internal/config"
+	"youtube-study/internal/fsutil"
+	"youtube-study/internal/procs"
+	"youtube-study/internal/tools"
+	"youtube-study/internal/vtt"
+)
+
+// 步驟代號，前端用來更新狀態。
+const (
+	StepInfo       = "info"
+	StepSubtitles  = "subtitles"
+	StepDownload   = "download"
+	StepConvert    = "convert"
+	StepTranscribe = "transcribe"
+	StepSummarize  = "summarize"
+	StepSave       = "save"
+)
+
+// Reporter 把進度送到介面。
+type Reporter interface {
+	Step(step, status, detail string) // status: running / done / skipped / error
+	Progress(pct float64, label string)
+	Log(line string)
+	SummaryChunk(text string)
+}
+
+// Result 是一支影片的處理結果。
+type Result struct {
+	Title    string `json:"title"`
+	Path     string `json:"path"`
+	Source   string `json:"source"`
+	Provider string `json:"provider"`
+}
+
+type videoInfo struct {
+	ID, Title, Channel string
+	Duration           float64
+}
+
+// Run 處理一支影片。
+func Run(ctx context.Context, url string, s config.Settings, r Reporter) (*Result, error) {
+	ytdlp := tools.Find("yt-dlp", s.ToolPaths["yt-dlp"])
+	if ytdlp == "" {
+		return nil, errors.New("找不到 yt-dlp，請先到「環境檢查」安裝")
+	}
+	provider, ok := s.FindProvider(s.Provider)
+	if !ok {
+		return nil, fmt.Errorf("未知的 AI 供應商：%s", s.Provider)
+	}
+	env := tools.Env()
+	run := func(bin string, args []string, onLine func(string, string)) (procs.Result, error) {
+		r.Log("$ " + filepath.Base(bin) + " " + strings.Join(args, " "))
+		return procs.Run(ctx, bin, args, procs.Options{Env: env, OnLine: onLine})
+	}
+	ytArgs := func(extra ...string) []string {
+		return append([]string{"--no-playlist", "--no-warnings", "--encoding", "utf-8"}, extra...)
+	}
+
+	// 1. 影片資訊
+	r.Step(StepInfo, "running", "")
+	res, err := run(ytdlp, ytArgs("--skip-download",
+		"--print", "id", "--print", "title", "--print", "duration", "--print", "channel", url), nil)
+	if err != nil {
+		r.Step(StepInfo, "error", err.Error())
+		return nil, err
+	}
+	info, err := parseInfo(res.Stdout)
+	if err != nil {
+		r.Step(StepInfo, "error", err.Error())
+		return nil, err
+	}
+	r.Step(StepInfo, "done", fmt.Sprintf("%s｜%s｜%s", info.Title, info.Channel, fmtDuration(info.Duration)))
+
+	work := filepath.Join(s.OutputDir, ".work", info.ID)
+	if err := os.MkdirAll(work, 0o755); err != nil {
+		return nil, err
+	}
+	cleanup := func() {
+		if !s.KeepAudio {
+			_ = os.RemoveAll(work)
+		}
+	}
+
+	// 2. 現成字幕
+	var transcript, source string
+	if s.UseSubtitles {
+		r.Step(StepSubtitles, "running", "")
+		_, err := run(ytdlp, ytArgs("--skip-download", "--write-subs",
+			"--sub-langs", "zh-Hant.*,zh-TW,zh-HK,zh.*,zh-Hans.*,en.*",
+			"--sub-format", "vtt", "-o", filepath.Join(work, "sub"), url), nil)
+		if err == nil {
+			if text := readSubs(work); text != "" {
+				transcript, source = text, "YouTube 字幕"
+			}
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if transcript != "" {
+			r.Step(StepSubtitles, "done", fmt.Sprintf("找到字幕，%d 字", len([]rune(transcript))))
+		} else {
+			r.Step(StepSubtitles, "skipped", "沒有人工字幕，改用 Whisper")
+		}
+	} else {
+		r.Step(StepSubtitles, "skipped", "已關閉")
+	}
+
+	if transcript == "" {
+		transcript, err = transcribe(ytdlp, ytArgs, url, work, s, r, run)
+		if err != nil {
+			return nil, err
+		}
+		source = "Whisper"
+	} else {
+		for _, st := range []string{StepDownload, StepConvert, StepTranscribe} {
+			r.Step(st, "skipped", "使用字幕")
+		}
+	}
+	// 先把逐字稿存起來，摘要失敗時之後可以重試
+	_ = os.WriteFile(filepath.Join(work, "transcript.txt"), []byte(transcript), 0o644)
+
+	// 6. AI 摘要
+	r.Step(StepSummarize, "running", provider.Name)
+	r.Progress(-1, "AI 整理中…")
+	aiDir := filepath.Join(work, "ai") // 空資料夾，避免 CLI 讀到其他檔案
+	summary, err := ai.Summarize(ctx, provider, ai.Meta{Title: info.Title, Channel: info.Channel},
+		transcript, aiDir, r.SummaryChunk, func(msg string) { r.Step(StepSummarize, "running", msg) })
+	if err != nil {
+		r.Step(StepSummarize, "error", err.Error())
+		return nil, fmt.Errorf("AI 摘要失敗（逐字稿保留在 %s）：%w", work, err)
+	}
+	r.Step(StepSummarize, "done", "")
+
+	// 7. 寫入本機 .md
+	r.Step(StepSave, "running", "")
+	doc := buildDoc(url, info, source, provider.Name, summary, transcript, s.IncludeTranscript)
+	path := uniquePath(filepath.Join(s.OutputDir, fsutil.SafeName(info.Title)+".md"))
+	if err := os.WriteFile(path, []byte(doc), 0o644); err != nil {
+		r.Step(StepSave, "error", err.Error())
+		return nil, err
+	}
+	r.Step(StepSave, "done", path)
+	cleanup()
+	r.Progress(100, "完成")
+	return &Result{Title: info.Title, Path: path, Source: source, Provider: provider.Name}, nil
+}
+
+type runFunc func(bin string, args []string, onLine func(string, string)) (procs.Result, error)
+
+var (
+	dlPct      = regexp.MustCompile(`\[download\]\s+([\d.]+)%`)
+	whisperPct = regexp.MustCompile(`progress\s*=\s*(\d+)%`)
+)
+
+// 步驟 3–5：下載音訊 → 轉 WAV → Whisper
+func transcribe(ytdlp string, ytArgs func(...string) []string, url, work string,
+	s config.Settings, r Reporter, run runFunc) (string, error) {
+
+	ffmpeg := tools.Find("ffmpeg", s.ToolPaths["ffmpeg"])
+	whisper := tools.Find("whisper-cli", s.ToolPaths["whisper-cli"])
+	model := tools.PickModel(s.WhisperModel)
+	switch {
+	case ffmpeg == "":
+		return "", errors.New("找不到 ffmpeg，請先到「環境檢查」安裝")
+	case whisper == "":
+		return "", errors.New("找不到 whisper-cli，請先到「環境檢查」安裝")
+	case model == "":
+		return "", errors.New("沒有 Whisper 模型，請先到「環境檢查」下載")
+	}
+
+	// 3. 下載音訊
+	r.Step(StepDownload, "running", "")
+	_, err := run(ytdlp, ytArgs("--newline", "-f", "bestaudio",
+		"-o", filepath.Join(work, "audio.%(ext)s"), url), func(_, line string) {
+		if m := dlPct.FindStringSubmatch(line); m != nil {
+			if v, err := strconv.ParseFloat(m[1], 64); err == nil {
+				r.Progress(v, "下載音訊")
+			}
+		}
+	})
+	if err != nil {
+		r.Step(StepDownload, "error", err.Error())
+		return "", err
+	}
+	audio := findAudio(work)
+	if audio == "" {
+		r.Step(StepDownload, "error", "找不到下載的音訊檔")
+		return "", errors.New("找不到下載的音訊檔")
+	}
+	r.Step(StepDownload, "done", filepath.Base(audio))
+
+	// 4. 轉 16 kHz 單聲道 WAV
+	r.Step(StepConvert, "running", "")
+	wav := filepath.Join(work, "audio16k.wav")
+	if _, err := run(ffmpeg, []string{"-nostdin", "-loglevel", "error", "-y",
+		"-i", audio, "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", wav}, nil); err != nil {
+		r.Step(StepConvert, "error", err.Error())
+		return "", err
+	}
+	r.Step(StepConvert, "done", "")
+
+	// 5. Whisper
+	r.Step(StepTranscribe, "running", filepath.Base(model))
+	lang := s.Language
+	if lang == "" {
+		lang = "auto"
+	}
+	args := []string{"-m", model, "-l", lang, "-t", strconv.Itoa(Threads()),
+		"-f", wav, "-otxt", "-of", filepath.Join(work, "transcript-whisper"), "-pp"}
+	if lang == "zh" {
+		args = append(args, "--prompt", "以下是繁體中文的內容。")
+	}
+	start := time.Now()
+	if _, err := run(whisper, args, func(_, line string) {
+		if m := whisperPct.FindStringSubmatch(line); m != nil {
+			if v, err := strconv.ParseFloat(m[1], 64); err == nil {
+				r.Progress(v, "Whisper 轉錄")
+			}
+		}
+	}); err != nil {
+		r.Step(StepTranscribe, "error", err.Error())
+		return "", err
+	}
+	b, err := os.ReadFile(filepath.Join(work, "transcript-whisper.txt"))
+	if err != nil {
+		r.Step(StepTranscribe, "error", err.Error())
+		return "", err
+	}
+	text := strings.TrimSpace(string(b))
+	if text == "" {
+		r.Step(StepTranscribe, "error", "轉錄結果是空的")
+		return "", errors.New("Whisper 轉錄結果是空的")
+	}
+	r.Step(StepTranscribe, "done", fmt.Sprintf("%d 字，耗時 %s", len([]rune(text)), time.Since(start).Round(time.Second)))
+	return text, nil
+}
+
+// Threads 依 CPU 核心數決定 Whisper 執行緒：floor(核心數 / 2)，限制在 4–8。
+func Threads() int {
+	n := runtime.NumCPU() / 2
+	return max(4, min(8, n))
+}
+
+func parseInfo(out string) (videoInfo, error) {
+	lines := strings.Split(strings.TrimSpace(strings.ReplaceAll(out, "\r\n", "\n")), "\n")
+	if len(lines) < 4 {
+		return videoInfo{}, fmt.Errorf("無法解析影片資訊：%q", out)
+	}
+	n := len(lines)
+	// 標題理論上不含換行；保險起見，id 取第一行，duration / channel 取最後兩行
+	d, _ := strconv.ParseFloat(strings.TrimSpace(lines[n-2]), 64)
+	return videoInfo{
+		ID:       strings.TrimSpace(lines[0]),
+		Title:    strings.TrimSpace(strings.Join(lines[1:n-2], " ")),
+		Duration: d,
+		Channel:  strings.TrimSpace(lines[n-1]),
+	}, nil
+}
+
+func readSubs(work string) string {
+	files, _ := filepath.Glob(filepath.Join(work, "sub*.vtt"))
+	// 依偏好排序：繁中 → 其他中文 → 英文
+	prefs := []string{".zh-Hant", ".zh-TW", ".zh-HK", ".zh", ".en"}
+	for _, pref := range prefs {
+		for _, f := range files {
+			if strings.Contains(filepath.Base(f), pref) {
+				if b, err := os.ReadFile(f); err == nil {
+					if t := vtt.ToText(string(b)); t != "" {
+						return t
+					}
+				}
+			}
+		}
+	}
+	return ""
+}
+
+func findAudio(work string) string {
+	files, _ := filepath.Glob(filepath.Join(work, "audio.*"))
+	for _, f := range files {
+		if !strings.HasSuffix(f, ".part") && !strings.HasSuffix(f, ".ytdl") {
+			return f
+		}
+	}
+	return ""
+}
+
+func buildDoc(url string, info videoInfo, source, provider, summary, transcript string, withTranscript bool) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "> 來源：%s\n", url)
+	fmt.Fprintf(&b, "> 頻道：%s｜長度：%s｜逐字稿：%s｜摘要：%s｜整理日期：%s\n\n",
+		info.Channel, fmtDuration(info.Duration), source, provider, time.Now().Format("2006-01-02"))
+	b.WriteString(strings.TrimSpace(summary))
+	b.WriteString("\n")
+	if withTranscript {
+		b.WriteString("\n---\n\n## 完整逐字稿\n\n")
+		b.WriteString(transcript)
+		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+// uniquePath 檔名重複時加上 (2)、(3)…
+func uniquePath(p string) string {
+	if _, err := os.Stat(p); errors.Is(err, os.ErrNotExist) {
+		return p
+	}
+	ext := filepath.Ext(p)
+	base := strings.TrimSuffix(p, ext)
+	for i := 2; ; i++ {
+		c := fmt.Sprintf("%s (%d)%s", base, i, ext)
+		if _, err := os.Stat(c); errors.Is(err, os.ErrNotExist) {
+			return c
+		}
+	}
+}
+
+// fmtDuration 把秒數轉成 1:02:03 或 4:05。
+func fmtDuration(sec float64) string {
+	t := int(sec + 0.5)
+	h, m, s := t/3600, t%3600/60, t%60
+	if h > 0 {
+		return fmt.Sprintf("%d:%02d:%02d", h, m, s)
+	}
+	return fmt.Sprintf("%d:%02d", m, s)
+}
