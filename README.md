@@ -129,6 +129,6 @@ CLI 在每支影片的空白暫存資料夾（`.work/<id>/ai`）中執行，避�
       whisper zip 內的實際資料夾結構與 DLL、gyan zip 結構、Defender 是否攔截新下載的 exe
 
 ### 發佈
-- [ ] App 圖示（`build/appicon.png`、`build/windows/icon.ico`）
+- [x] App 圖示（`build/appicon.png`、`build/windows/icon.ico`）
 - [ ] Windows 簽章或上架 Microsoft Store（MSIX）
 - [ ] macOS 公證（Apple Developer 帳號）
