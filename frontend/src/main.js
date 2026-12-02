@@ -2,10 +2,10 @@ import './style.css';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import {
-  GetSettings, SaveSettings, ResetProviders, CheckEnv, DownloadModel, CancelDownload,
+  GetSettings, SaveSettings, ResetProviders, CheckEnv, ListModels, DownloadModel, CancelDownload,
   Start, Stop, History, OpenPath, OpenURL, ListTemplates, OpenTemplatesFolder,
   InstallTools, UpdateYtDlp, CancelInstall,
-  GetDriveStatus, ImportClientSecret, ClearDriveClient, DriveLogin, DriveCancelLogin, DriveLogout,
+  ChooseOutputDir,
 } from '../wailsjs/go/main/App';
 import { EventsOn } from '../wailsjs/runtime/runtime';
 
@@ -15,7 +15,6 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const STEPS = [
   ['info', '影片資訊'], ['subtitles', '尋找字幕'], ['download', '下載音訊'],
   ['convert', '轉檔'], ['transcribe', 'Whisper 轉錄'], ['summarize', 'AI 整理'], ['save', '儲存筆記'],
-  ['drive', '上傳 Drive'],
 ];
 const ICONS = { pending: '○', running: '◐', done: '●', skipped: '–', error: '✕' };
 
@@ -34,7 +33,6 @@ document.querySelectorAll('.tabs button').forEach((btn) => {
     document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.id === 'tab-' + btn.dataset.tab));
     if (btn.dataset.tab === 'env') refreshEnv();
     if (btn.dataset.tab === 'history') refreshHistory();
-    if (btn.dataset.tab === 'settings') refreshDrive();
   });
 });
 
@@ -45,13 +43,30 @@ async function loadSettings() {
   await loadTemplates();
   $('#s-outputDir').value = settings.outputDir;
   $('#s-language').value = settings.language;
-  $('#s-whisperModel').value = settings.whisperModel || '';
+  await fillModelSelect(settings.whisperModel || '');
   $('#s-useSubtitles').checked = settings.useSubtitles;
   $('#s-includeTranscript').checked = settings.includeTranscript;
   $('#s-keepAudio').checked = settings.keepAudio;
   $('#s-providers').value = JSON.stringify(settings.providers, null, 2);
-  $('#s-driveEnabled').checked = settings.driveEnabled;
-  $('#s-driveFolder').value = settings.driveFolder || 'Study';
+}
+
+// Whisper 模型下拉選單：未下載的反灰；舊設定若是自訂路徑或清單外名稱，保留成一個選項。
+async function fillModelSelect(current) {
+  let models = [];
+  try { models = await ListModels(); } catch { /* 讀不到就只留「自動」 */ }
+  const firstInstalled = models.find((m) => m.installed);
+  let opts = `<option value="">自動${firstInstalled ? `（目前會用 ${esc(firstInstalled.name)}）` : '（尚無已下載的模型）'}</option>`;
+  opts += models.map((m) => `<option value="${esc(m.name)}"${m.installed ? '' : ' disabled'}>${esc(m.name)}${
+    m.installed ? '' : `（未下載${m.sizeHint ? `，${esc(m.sizeHint)}` : ''}）`}</option>`).join('');
+  const known = current === '' || models.some((m) => m.name === current);
+  if (!known) opts += `<option value="${esc(current)}">自訂：${esc(current)}</option>`;
+  const sel = $('#s-whisperModel');
+  sel.innerHTML = opts;
+  const chosen = models.find((m) => m.name === current);
+  // 已選的模型被刪掉時仍顯示原值（反灰），儲存時改回自動
+  sel.value = current;
+  if (chosen && !chosen.installed) sel.title = '這個模型已不在電腦上，處理時會自動改用其他已下載的模型';
+  else sel.title = '';
 }
 
 function fillProviderSelects() {
@@ -106,14 +121,12 @@ function readSettingsForm() {
     ...settings,
     outputDir: $('#s-outputDir').value.trim(),
     language: $('#s-language').value,
-    whisperModel: $('#s-whisperModel').value.trim(),
+    whisperModel: $('#s-whisperModel').selectedOptions[0]?.disabled ? '' : $('#s-whisperModel').value,
     provider: $('#s-provider').value,
     template: $('#s-template').value,
     useSubtitles: $('#s-useSubtitles').checked,
     includeTranscript: $('#s-includeTranscript').checked,
     keepAudio: $('#s-keepAudio').checked,
-    driveEnabled: $('#s-driveEnabled').checked,
-    driveFolder: $('#s-driveFolder').value.trim() || 'Study',
     providers,
   };
 }
@@ -259,8 +272,6 @@ EventsOn('job-done', ({ result }) => {
   box.hidden = false;
   box.className = 'result';
   let html = `✓ 已儲存：<code>${esc(result.path)}</code> <button class="small" data-open="${esc(result.path)}">開啟</button>`;
-  if (result.driveLink) html += `<br>✓ Google 文件：<button class="small" data-url="${esc(result.driveLink)}">在 Drive 開啟</button>`;
-  if (result.driveError) html += `<br><span style="color:var(--err)">✕ Drive 上傳失敗：${esc(result.driveError)}</span>`;
   box.innerHTML = html;
 });
 
@@ -345,6 +356,7 @@ EventsOn('model-progress', ({ name, done, total }) => {
 EventsOn('model-done', ({ name, error }) => {
   $('#model-progress').textContent = error ? `${name} 下載失敗：${error}` : `${name} 下載完成`;
   refreshEnv();
+  if (!error) fillModelSelect($('#s-whisperModel').value);
 });
 
 // ---------- 一鍵安裝 ----------
@@ -415,73 +427,19 @@ async function refreshHistory() {
   $('#history').innerHTML = items.length ? items.map((h) => `<li>
     <div class="spacer"><div>${esc(h.title)}</div>
       <div class="meta">${esc(h.date)}｜${esc(h.source)}｜${esc(h.provider)}</div></div>
-    <button class="small" data-open="${esc(h.path)}">開啟</button>
-    ${h.driveLink ? `<button class="small" data-url="${esc(h.driveLink)}">Drive</button>` : ''}</li>`).join('')
+    <button class="small" data-open="${esc(h.path)}">開啟</button></li>`).join('')
     : '<li class="muted">還沒有紀錄</li>';
 }
 
-// ---------- Google Drive ----------
-function renderDrive(st) {
-  const msg = $('#drive-msg');
-  msg.textContent = st.error || '';
-  msg.style.color = st.error ? 'var(--err)' : '';
-
-  $('#drive-client-state').textContent = st.configured
-    ? (settings?.driveClientId ? `✓ 已匯入（${settings.driveClientId.split('-')[0]}…）` : '✓ 使用內建用戶端')
-    : '尚未設定';
-  $('#btn-clear-client').hidden = !settings?.driveClientId;
-  $('#drive-client').hidden = st.builtinClient && !settings?.driveClientId && st.configured;
-
-  $('#drive-login-state').textContent = st.loggedIn ? `✓ ${st.email || '已登入'}` : '尚未登入';
-  $('#btn-drive-login').hidden = st.loggedIn;
-  $('#btn-drive-login').disabled = !st.configured;
-  $('#btn-drive-logout').hidden = !st.loggedIn;
-
-  const badge = $('#drive-badge');
-  if (st.enabled && st.loggedIn) { badge.textContent = '● 已啟用'; badge.className = 'small badge-ok'; }
-  else if (st.enabled) { badge.textContent = '● 已啟用但未登入'; badge.className = 'small badge-warn'; }
-  else { badge.textContent = '未啟用'; badge.className = 'muted small'; }
-}
-
-async function refreshDrive() {
-  settings = await GetSettings();
-  renderDrive(await GetDriveStatus());
-}
-
-function driveError(e) {
-  const msg = $('#drive-msg');
-  msg.textContent = e?.message || String(e);
-  msg.style.color = 'var(--err)';
-}
-
-$('#btn-import-client').addEventListener('click', async () => {
-  try { await ImportClientSecret(); await refreshDrive(); } catch (e) { driveError(e); }
-});
-$('#btn-clear-client').addEventListener('click', async () => {
-  try { await ClearDriveClient(); await refreshDrive(); } catch (e) { driveError(e); }
-});
-$('#btn-drive-login').addEventListener('click', async () => {
-  $('#btn-drive-login').disabled = true;
-  $('#btn-drive-cancel').hidden = false;
-  $('#drive-login-state').textContent = '請在瀏覽器完成登入…';
-  try {
-    await DriveLogin();
-    await loadSettings(); // 登入後會自動勾選「上傳」
-  } catch (e) { driveError(e); }
-  $('#btn-drive-cancel').hidden = true;
-  const st = await GetDriveStatus();
-  renderDrive(st);
-  if (!$('#drive-msg').textContent && st.loggedIn) $('#drive-msg').textContent = '登入成功';
-});
-$('#btn-drive-cancel').addEventListener('click', () => DriveCancelLogin());
-$('#btn-drive-logout').addEventListener('click', async () => {
-  try { renderDrive(await DriveLogout()); } catch (e) { driveError(e); }
-});
-$('#link-gcp-help').addEventListener('click', (e) => {
+// ---------- 輸出資料夾 ----------
+$('#btn-choose-dir').addEventListener('click', async (e) => {
   e.preventDefault();
-  $('#gcp-help').hidden = !$('#gcp-help').hidden;
+  try {
+    const dir = await ChooseOutputDir($('#s-outputDir').value.trim());
+    if (dir) $('#s-outputDir').value = dir;
+  } catch (err) { flash(err.message || err, true); }
 });
 
 // ---------- 啟動 ----------
 resetSteps();
-loadSettings().then(refreshDrive);
+loadSettings();

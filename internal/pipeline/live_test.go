@@ -32,7 +32,7 @@ func TestLive(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
-	res, err := Run(ctx, url, s, testReporter{t}, nil)
+	res, err := Run(ctx, url, s, testReporter{t})
 	if err != nil {
 		t.Fatal(err)
 	}

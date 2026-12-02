@@ -1,8 +1,12 @@
-// Package ai 透過本機 AI CLI（Claude Code、Gemini CLI、Codex CLI）產生摘要。
+// Package ai 透過本機 AI CLI（Claude Code、Antigravity CLI、Codex CLI）產生摘要。
 //
-// 提示詞一律從 stdin 傳入，不放在命令列參數：
+// 提示詞預設從 stdin 傳入，不放在命令列參數：
 //   - 避開 Windows 命令列 32K 字元上限
 //   - 避開 .cmd 腳本（npm 安裝的 CLI）的引號跳脫問題
+//
+// 例外：Antigravity CLI（agy）沒有文件記載 -p 搭配一般 stdin，所以設定 PromptFlag，
+// 把提示詞當成該旗標的參數傳入；agy 是原生執行檔，沒有 .cmd 跳脫問題，
+// 但仍受 Windows 32K 上限限制，因此 MaxChars / ChunkChars 設得比較小。
 //
 // CLI 使用各自的登入狀態（訂閱或 API key），app 本身不保存任何金鑰。
 package ai
@@ -10,8 +14,11 @@ package ai
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
+	"runtime"
 	"strings"
+	"unicode/utf16"
 
 	"youtube-study/internal/procs"
 	"youtube-study/internal/tools"
@@ -21,10 +28,11 @@ import (
 type Provider struct {
 	ID         string   `json:"id"`
 	Name       string   `json:"name"`
-	Command    string   `json:"command"`    // 執行檔名稱或完整路徑
-	Args       []string `json:"args"`       // 提示詞從 stdin 傳入
-	MaxChars   int      `json:"maxChars"`   // 逐字稿超過這個長度就分段
-	ChunkChars int      `json:"chunkChars"` // 每段長度
+	Command    string   `json:"command"`              // 執行檔名稱或完整路徑
+	Args       []string `json:"args"`                 // 提示詞從 stdin 傳入（除非設定 PromptFlag）
+	PromptFlag string   `json:"promptFlag,omitempty"` // 非空白時，提示詞改成 <PromptFlag> <提示詞> 接在 Args 後面
+	MaxChars   int      `json:"maxChars"`             // 逐字稿超過這個長度就分段
+	ChunkChars int      `json:"chunkChars"`           // 每段長度
 	InstallTip string   `json:"installTip"`
 }
 
@@ -38,10 +46,12 @@ func Defaults() []Provider {
 			InstallTip: "安裝 Claude Code：https://claude.com/claude-code ，安裝後在終端機執行一次 claude 登入。",
 		},
 		{
-			ID: "gemini", Name: "Gemini（Gemini CLI）", Command: "gemini",
-			Args:     []string{"--skip-trust", "-p", "請依照上方的指示完成任務，只輸出結果。"},
-			MaxChars: 300000, ChunkChars: 200000,
-			InstallTip: "npm install -g @google/gemini-cli ，安裝後在終端機執行一次 gemini 登入。",
+			// Gemini CLI 已停止維護，改用 Antigravity CLI（agy）。ID 維持 gemini，舊設定的選擇不受影響。
+			ID: "gemini", Name: "Gemini（Antigravity CLI）", Command: "agy",
+			Args:       []string{"--output-format", "text"},
+			PromptFlag: "-p",
+			MaxChars:   20000, ChunkChars: 14000, // 提示詞走命令列參數，要留在 Windows 32K 上限內
+			InstallTip: "安裝 Antigravity CLI：macOS 執行 curl -fsSL https://antigravity.google/cli/install.sh | bash ；Windows PowerShell 執行 irm https://antigravity.google/cli/install.ps1 | iex 。安裝後在終端機執行一次 agy 登入。",
 		},
 		{
 			ID: "codex", Name: "ChatGPT（Codex CLI）", Command: "codex",
@@ -51,6 +61,9 @@ func Defaults() []Provider {
 		},
 	}
 }
+
+// maxWindowsPromptArg 是提示詞當成參數時的上限（Windows 整條命令列 32767 個 UTF-16 字元，扣掉執行檔路徑與其他參數）。
+const maxWindowsPromptArg = 30000
 
 // Status 回報 CLI 是否找得到。
 type Status struct {
@@ -79,10 +92,19 @@ func Run(ctx context.Context, p Provider, prompt, workDir string, onChunk func(s
 	if workDir != "" {
 		_ = os.MkdirAll(workDir, 0o755)
 	}
-	res, err := procs.Run(ctx, path, p.Args, procs.Options{
+	args := p.Args
+	var stdin io.Reader = strings.NewReader(prompt)
+	if p.PromptFlag != "" {
+		if runtime.GOOS == "windows" && len(utf16.Encode([]rune(prompt))) > maxWindowsPromptArg {
+			return "", fmt.Errorf("%s 的提示詞太長，超過 Windows 命令列上限。請在「設定 → 進階」調低 maxChars / chunkChars。", p.Name)
+		}
+		args = append(append([]string{}, p.Args...), p.PromptFlag, prompt)
+		stdin = nil
+	}
+	res, err := procs.Run(ctx, path, args, procs.Options{
 		Dir:   workDir,
 		Env:   tools.Env(),
-		Stdin: strings.NewReader(prompt),
+		Stdin: stdin,
 		OnLine: func(stream, line string) {
 			if stream == "stdout" && onChunk != nil {
 				onChunk(line + "\n")

@@ -1,6 +1,5 @@
 // Package pipeline 是每支影片的處理流程：
 // 影片資訊 → 字幕 / 下載音訊 → 16 kHz WAV → Whisper → AI 摘要 → 本機 .md。
-// （Google Drive 上傳留到第二階段。）
 package pipeline
 
 import (
@@ -32,13 +31,7 @@ const (
 	StepTranscribe = "transcribe"
 	StepSummarize  = "summarize"
 	StepSave       = "save"
-	StepDrive      = "drive"
 )
-
-// Uploader 把筆記上傳到雲端，回傳可開啟的連結。nil = 不上傳。
-type Uploader interface {
-	Upload(ctx context.Context, title, markdown string) (link string, err error)
-}
 
 // Reporter 把進度送到介面。
 type Reporter interface {
@@ -50,12 +43,10 @@ type Reporter interface {
 
 // Result 是一支影片的處理結果。
 type Result struct {
-	Title      string `json:"title"`
-	Path       string `json:"path"`
-	Source     string `json:"source"`
-	Provider   string `json:"provider"`
-	DriveLink  string `json:"driveLink,omitempty"`
-	DriveError string `json:"driveError,omitempty"`
+	Title    string `json:"title"`
+	Path     string `json:"path"`
+	Source   string `json:"source"`
+	Provider string `json:"provider"`
 }
 
 type videoInfo struct {
@@ -63,8 +54,8 @@ type videoInfo struct {
 	Duration           float64
 }
 
-// Run 處理一支影片。up 為 nil 時不上傳 Google Drive。
-func Run(ctx context.Context, url string, s config.Settings, r Reporter, up Uploader) (*Result, error) {
+// Run 處理一支影片。
+func Run(ctx context.Context, url string, s config.Settings, r Reporter) (*Result, error) {
 	ytdlp := tools.Find("yt-dlp", s.ToolPaths["yt-dlp"])
 	if ytdlp == "" {
 		return nil, errors.New("找不到 yt-dlp，請先到「環境檢查」安裝")
@@ -171,28 +162,8 @@ func Run(ctx context.Context, url string, s config.Settings, r Reporter, up Uplo
 	}
 	r.Step(StepSave, "done", path)
 	cleanup()
-	result := &Result{Title: info.Title, Path: path, Source: source, Provider: provider.Name}
-
-	// 8. Google Drive（失敗不影響本機筆記）
-	if up == nil {
-		r.Step(StepDrive, "skipped", "未啟用")
-	} else {
-		r.Step(StepDrive, "running", "")
-		r.Progress(-1, "上傳 Google Drive…")
-		link, err := up.Upload(ctx, info.Title, doc)
-		if err != nil {
-			if ctx.Err() != nil {
-				return nil, ctx.Err()
-			}
-			result.DriveError = err.Error()
-			r.Step(StepDrive, "error", err.Error())
-		} else {
-			result.DriveLink = link
-			r.Step(StepDrive, "done", link)
-		}
-	}
 	r.Progress(100, "完成")
-	return result, nil
+	return &Result{Title: info.Title, Path: path, Source: source, Provider: provider.Name}, nil
 }
 
 type runFunc func(bin string, args []string, onLine func(string, string)) (procs.Result, error)

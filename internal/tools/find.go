@@ -2,7 +2,7 @@
 //
 // 從 Finder / 開始功能表啟動的 GUI app 拿不到 shell 的 PATH，
 // 所以這裡自己組一份 PATH：系統 PATH + 各平台常見位置 + 登入 shell 的 PATH（Mac）。
-// 子程序也用這份 PATH 執行，否則 gemini 這類 `#!/usr/bin/env node` 腳本會找不到 node。
+// 子程序也用這份 PATH 執行，否則 codex 這類 `#!/usr/bin/env node` 腳本會找不到 node。
 package tools
 
 import (
@@ -46,7 +46,8 @@ func SearchPath() []string {
 			dirs = append(dirs,
 				filepath.Join(local, "Microsoft", "WinGet", "Links"),
 				filepath.Join(home, "scoop", "shims"),
-				filepath.Join(os.Getenv("APPDATA"), "npm"), // npm 全域 CLI（gemini、codex）
+				filepath.Join(os.Getenv("APPDATA"), "npm"), // npm 全域 CLI（codex）
+				filepath.Join(local, "agy", "bin"),         // Antigravity CLI（agy）
 				filepath.Join(home, ".local", "bin"),       // Claude Code 原生安裝
 			)
 		} else {

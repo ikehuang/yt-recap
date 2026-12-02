@@ -5,6 +5,7 @@ export namespace ai {
 	    name: string;
 	    command: string;
 	    args: string[];
+	    promptFlag?: string;
 	    maxChars: number;
 	    chunkChars: number;
 	    installTip: string;
@@ -19,6 +20,7 @@ export namespace ai {
 	        this.name = source["name"];
 	        this.command = source["command"];
 	        this.args = source["args"];
+	        this.promptFlag = source["promptFlag"];
 	        this.maxChars = source["maxChars"];
 	        this.chunkChars = source["chunkChars"];
 	        this.installTip = source["installTip"];
@@ -29,6 +31,7 @@ export namespace ai {
 	    name: string;
 	    command: string;
 	    args: string[];
+	    promptFlag?: string;
 	    maxChars: number;
 	    chunkChars: number;
 	    installTip: string;
@@ -45,6 +48,7 @@ export namespace ai {
 	        this.name = source["name"];
 	        this.command = source["command"];
 	        this.args = source["args"];
+	        this.promptFlag = source["promptFlag"];
 	        this.maxChars = source["maxChars"];
 	        this.chunkChars = source["chunkChars"];
 	        this.installTip = source["installTip"];
@@ -86,7 +90,6 @@ export namespace config {
 	    provider: string;
 	    source: string;
 	    date: string;
-	    driveLink?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new HistoryItem(source);
@@ -100,7 +103,6 @@ export namespace config {
 	        this.provider = source["provider"];
 	        this.source = source["source"];
 	        this.date = source["date"];
-	        this.driveLink = source["driveLink"];
 	    }
 	}
 	export class Settings {
@@ -114,11 +116,6 @@ export namespace config {
 	    template: string;
 	    providers: ai.Provider[];
 	    toolPaths: Record<string, string>;
-	    driveEnabled: boolean;
-	    driveFolder: string;
-	    driveFolderId: string;
-	    driveClientId: string;
-	    driveClientSecret: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -136,11 +133,6 @@ export namespace config {
 	        this.template = source["template"];
 	        this.providers = this.convertValues(source["providers"], ai.Provider);
 	        this.toolPaths = source["toolPaths"];
-	        this.driveEnabled = source["driveEnabled"];
-	        this.driveFolder = source["driveFolder"];
-	        this.driveFolderId = source["driveFolderId"];
-	        this.driveClientId = source["driveClientId"];
-	        this.driveClientSecret = source["driveClientSecret"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -185,30 +177,6 @@ export namespace installer {
 
 export namespace main {
 	
-	export class DriveStatus {
-	    enabled: boolean;
-	    configured: boolean;
-	    builtinClient: boolean;
-	    loggedIn: boolean;
-	    email: string;
-	    folder: string;
-	    error: string;
-	
-	    static createFrom(source: any = {}) {
-	        return new DriveStatus(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.enabled = source["enabled"];
-	        this.configured = source["configured"];
-	        this.builtinClient = source["builtinClient"];
-	        this.loggedIn = source["loggedIn"];
-	        this.email = source["email"];
-	        this.folder = source["folder"];
-	        this.error = source["error"];
-	    }
-	}
 	export class ToolStatus {
 	    name: string;
 	    path: string;

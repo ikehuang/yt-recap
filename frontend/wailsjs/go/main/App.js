@@ -14,28 +14,12 @@ export function CheckEnv() {
   return window['go']['main']['App']['CheckEnv']();
 }
 
-export function ClearDriveClient() {
-  return window['go']['main']['App']['ClearDriveClient']();
+export function ChooseOutputDir(arg1) {
+  return window['go']['main']['App']['ChooseOutputDir'](arg1);
 }
 
 export function DownloadModel(arg1) {
   return window['go']['main']['App']['DownloadModel'](arg1);
-}
-
-export function DriveCancelLogin() {
-  return window['go']['main']['App']['DriveCancelLogin']();
-}
-
-export function DriveLogin() {
-  return window['go']['main']['App']['DriveLogin']();
-}
-
-export function DriveLogout() {
-  return window['go']['main']['App']['DriveLogout']();
-}
-
-export function GetDriveStatus() {
-  return window['go']['main']['App']['GetDriveStatus']();
 }
 
 export function GetSettings() {
@@ -46,12 +30,12 @@ export function History() {
   return window['go']['main']['App']['History']();
 }
 
-export function ImportClientSecret() {
-  return window['go']['main']['App']['ImportClientSecret']();
-}
-
 export function InstallTools(arg1) {
   return window['go']['main']['App']['InstallTools'](arg1);
+}
+
+export function ListModels() {
+  return window['go']['main']['App']['ListModels']();
 }
 
 export function ListTemplates() {

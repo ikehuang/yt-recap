@@ -46,6 +46,7 @@ label.inline select { width: auto; }
 button { font: inherit; padding: 7px 16px; border-radius: 8px; border: 1px solid var(--border); cursor: pointer; background: var(--card); color: var(--text); }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
 button:disabled { opacity: .45; cursor: default; }
+option:disabled { color: #999; }
 button.small { padding: 3px 10px; font-size: 12px; }
 
 .steps { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 4px; }
@@ -108,10 +109,8 @@ td code { overflow-wrap: anywhere; }
 .history li { padding: 10px 0; border-top: 1px solid var(--border); display: flex; gap: 10px; align-items: center; }
 .history .meta { color: var(--muted); font-size: 12px; }
 
-.drive-step { padding: 10px 0; border-top: 1px solid var(--border); }
-.drive-step .row { margin-top: 6px; }
-#drive-card .row a { color: var(--accent); }
+.form .dir-row { margin-top: 4px; gap: 8px; flex-wrap: nowrap; }
+.form .dir-row input[type=text] { margin-top: 0; flex: 1; }
 .help { margin-top: 10px; padding: 10px 14px; background: var(--bg); border-radius: 8px; }
 .help ol { margin: 0 0 8px; padding-left: 20px; }
 .help li { margin-bottom: 4px; }
-.badge-ok { color: var(--ok); } .badge-warn { color: var(--warn); }

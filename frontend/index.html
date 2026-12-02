@@ -88,14 +88,18 @@
   <section id="tab-settings" class="tab">
     <h2>設定</h2>
     <div class="card form">
-      <label>輸出資料夾 <input id="s-outputDir" type="text"/></label>
+      <label>輸出資料夾
+        <div class="row dir-row"><input id="s-outputDir" type="text"/><button id="btn-choose-dir" class="secondary small">選擇…</button></div>
+      </label>
+      <div class="muted small">想同步到 Google Drive：安裝「Google Drive 電腦版」，再把輸出資料夾選在它的雲端硬碟資料夾裡，筆記會自動上傳。</div>
       <label>語言
         <select id="s-language">
           <option value="zh">中文</option><option value="en">英文</option>
           <option value="ja">日文</option><option value="auto">自動偵測</option>
         </select>
       </label>
-      <label>Whisper 模型（名稱或完整路徑，空白 = 自動）<input id="s-whisperModel" type="text" placeholder="例如 small"/></label>
+      <label>Whisper 模型 <select id="s-whisperModel"></select></label>
+      <div class="muted small">未下載的模型無法選取，可到「環境檢查」頁下載。</div>
       <label>AI 供應商 <select id="s-provider"></select></label>
       <label>摘要版型 <select id="s-template"></select></label>
       <div id="template-desc" class="muted small template-desc"></div>
@@ -108,42 +112,6 @@
       <label class="check"><input id="s-includeTranscript" type="checkbox"/> 筆記附上完整逐字稿</label>
       <label class="check"><input id="s-keepAudio" type="checkbox"/> 保留音訊與暫存檔</label>
     </div>
-    <div class="card form" id="drive-card">
-      <div class="row"><h3 style="margin:0">Google Drive</h3><span class="spacer"></span><span id="drive-badge" class="muted small"></span></div>
-      <label class="check" style="margin-top:10px"><input id="s-driveEnabled" type="checkbox"/> 完成後上傳到 Google Drive（轉成 Google 文件）</label>
-      <label>資料夾名稱（建立在雲端硬碟根目錄）<input id="s-driveFolder" type="text" placeholder="Study"/></label>
-
-      <div id="drive-client" class="drive-step">
-        <div><strong>1. OAuth 用戶端</strong> <span id="drive-client-state" class="muted small"></span></div>
-        <div class="row">
-          <button id="btn-import-client" class="secondary small">匯入 client_secret.json…</button>
-          <button id="btn-clear-client" class="secondary small" hidden>移除</button>
-          <a href="#" id="link-gcp-help" class="small">如何取得？</a>
-        </div>
-      </div>
-      <div class="drive-step">
-        <div><strong>2. 登入 Google</strong> <span id="drive-login-state" class="muted small"></span></div>
-        <div class="row">
-          <button id="btn-drive-login" class="primary small">登入</button>
-          <button id="btn-drive-cancel" class="secondary small" hidden>取消登入</button>
-          <button id="btn-drive-logout" class="secondary small" hidden>登出</button>
-        </div>
-      </div>
-      <div id="drive-msg" class="small"></div>
-      <div id="gcp-help" class="help small" hidden>
-        <ol>
-          <li>到 Google Cloud Console 建立專案（console.cloud.google.com）。</li>
-          <li>「API 和服務 → 程式庫」搜尋並啟用 <b>Google Drive API</b>。</li>
-          <li>「OAuth 同意畫面」：User type 選「外部」，填 app 名稱與 email；範圍加入 <code>…/auth/drive.file</code>。
-            發布狀態改為「正式版」，否則「測試中」的授權 7 天就會失效。</li>
-          <li>「憑證 → 建立憑證 → OAuth 用戶端 ID」，應用程式類型選 <b>桌面應用程式</b>，下載 JSON。</li>
-          <li>回到這裡按「匯入 client_secret.json…」，再按「登入」。</li>
-        </ol>
-        <p class="muted">本 app 只使用 drive.file 權限：只能存取自己建立的檔案，看不到你雲端硬碟裡的其他內容。
-          因此不會沿用你手動建立的 Study 資料夾，而是建立一個 app 專用的同名資料夾。</p>
-      </div>
-    </div>
-
     <details class="card">
       <summary>進階：AI CLI 參數（JSON）</summary>
       <p class="muted small">可以修改指令、參數或分段門檻。例如在 Claude 的 args 加上 <code>"--model", "sonnet"</code>。</p>

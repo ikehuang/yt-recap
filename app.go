@@ -16,7 +16,6 @@ import (
 
 	"youtube-study/internal/ai"
 	"youtube-study/internal/config"
-	"youtube-study/internal/gdrive"
 	"youtube-study/internal/installer"
 	"youtube-study/internal/pipeline"
 	"youtube-study/internal/tools"
@@ -42,28 +41,19 @@ func (a *App) startup(ctx context.Context) {
 
 func (a *App) GetSettings() config.Settings { return config.Load() }
 
-// SaveSettings 儲存設定頁內容。Drive 的用戶端與資料夾快取以磁碟上的為準（由登入／匯入流程管理）。
+// SaveSettings 儲存設定頁內容。
 func (a *App) SaveSettings(s config.Settings) error {
-	_, err := config.Update(func(cur *config.Settings) {
-		folderID := cur.DriveFolderID
-		if strings.TrimSpace(s.DriveFolder) != cur.DriveFolder {
-			folderID = "" // 改了資料夾名稱 → 重新找
-		}
-		id, secret := cur.DriveClientID, cur.DriveClientSecret
-		*cur = s
-		cur.DriveFolder = strings.TrimSpace(s.DriveFolder)
-		cur.DriveFolderID, cur.DriveClientID, cur.DriveClientSecret = folderID, id, secret
-	})
+	_, err := config.Update(func(cur *config.Settings) { *cur = s })
 	return err
 }
 
-// ClearDriveClient 移除自訂 OAuth 用戶端（改用內建的，或重新匯入）。
-func (a *App) ClearDriveClient() (DriveStatus, error) {
-	_ = gdrive.DeleteToken()
-	_, err := config.Update(func(s *config.Settings) {
-		s.DriveClientID, s.DriveClientSecret, s.DriveFolderID = "", "", ""
+// ChooseOutputDir 開啟資料夾選擇視窗（例如選 Google Drive 電腦版的同步資料夾）；取消時回傳空字串。
+func (a *App) ChooseOutputDir(current string) (string, error) {
+	return wruntime.OpenDirectoryDialog(a.ctx, wruntime.OpenDialogOptions{
+		Title:                "選擇筆記輸出資料夾",
+		DefaultDirectory:     current,
+		CanCreateDirectories: true,
 	})
-	return a.GetDriveStatus(), err
 }
 
 func (a *App) ResetProviders() config.Settings {
@@ -108,6 +98,11 @@ func (a *App) CheckEnv() EnvReport {
 	rep.Models = tools.ListModels()
 	rep.Providers = ai.Check(s.Providers)
 	return rep
+}
+
+// ListModels 回傳預設模型清單與下載狀態（設定頁的下拉選單用）。
+func (a *App) ListModels() []tools.ModelInfo {
+	return tools.ListModels()
 }
 
 // DownloadModel 在背景下載模型，進度用 "model-progress" 事件回報。
@@ -179,10 +174,6 @@ func (a *App) Start(urls []string) error {
 			wruntime.EventsEmit(a.ctx, "queue-done")
 		}()
 		s := config.Load()
-		var up pipeline.Uploader
-		if d := newDriveUploader(s); d != nil {
-			up = d
-		}
 		if err := os.MkdirAll(s.OutputDir, 0o755); err != nil {
 			wruntime.EventsEmit(a.ctx, "job-error", map[string]any{"index": 0, "error": err.Error()})
 			return
@@ -193,7 +184,7 @@ func (a *App) Start(urls []string) error {
 			}
 			wruntime.EventsEmit(a.ctx, "job-start", map[string]any{"index": i, "total": len(list), "url": url})
 			rep := &emitter{ctx: a.ctx, index: i}
-			res, err := pipeline.Run(ctx, url, s, rep, up)
+			res, err := pipeline.Run(ctx, url, s, rep)
 			if err != nil {
 				if errors.Is(err, context.Canceled) {
 					err = errors.New("已停止")
@@ -203,7 +194,7 @@ func (a *App) Start(urls []string) error {
 			}
 			_ = config.AddHistory(config.HistoryItem{
 				Title: res.Title, URL: url, Path: res.Path, Provider: res.Provider,
-				Source: res.Source, Date: time.Now().Format("2006-01-02 15:04"), DriveLink: res.DriveLink,
+				Source: res.Source, Date: time.Now().Format("2006-01-02 15:04"),
 			})
 			wruntime.EventsEmit(a.ctx, "job-done", map[string]any{"index": i, "result": res})
 		}
@@ -219,7 +210,7 @@ func (a *App) Stop() {
 	}
 }
 
-// OpenURL 用系統瀏覽器開啟網址（Drive 文件連結）。
+// OpenURL 用系統瀏覽器開啟網址（筆記預覽裡的連結）。
 func (a *App) OpenURL(u string) {
 	if strings.HasPrefix(u, "https://") {
 		wruntime.BrowserOpenURL(a.ctx, u)

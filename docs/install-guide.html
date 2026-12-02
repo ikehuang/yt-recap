@@ -132,7 +132,7 @@ footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line)
 <header>
   <div class="eyebrow">安裝說明 · macOS / Windows 11</div>
   <h1>YouTube 學習筆記</h1>
-  <p class="lede">貼上 YouTube 網址，app 會在你的電腦上下載與轉錄，交給你選的 AI 整理成繁體中文學習筆記，存成 Markdown，並可選擇上傳成 Google 文件。</p>
+  <p class="lede">貼上 YouTube 網址，app 會在你的電腦上下載與轉錄，交給你選的 AI 整理成繁體中文學習筆記，存成 Markdown，也可以讓 Google Drive 電腦版自動同步到雲端硬碟。</p>
   <div class="meta">
     <span class="chip">Go + Wails 桌面 app</span>
     <span class="chip">不需安裝 Claude 桌面版</span>
@@ -148,7 +148,7 @@ footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line)
 
   <figure>
     <div class="diagram">
-      <svg viewBox="0 0 960 360" role="img" aria-label="處理流程：網址經 yt-dlp 讀取影片資訊；有人工字幕就直接轉成文字，否則下載音訊、轉成 16 kHz、用 whisper-cli 轉錄；逐字稿交給 AI CLI 整理成筆記，存成本機 .md，再選擇上傳成 Google 文件。">
+      <svg viewBox="0 0 960 360" role="img" aria-label="處理流程：網址經 yt-dlp 讀取影片資訊；有人工字幕就直接轉成文字，否則下載音訊、轉成 16 kHz、用 whisper-cli 轉錄；逐字稿交給 AI CLI 整理成筆記，存成本機 .md；輸出資料夾設在 Google Drive 電腦版的同步資料夾時，會自動同步到雲端硬碟。">
         <defs>
           <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0 L10,5 L0,10 z"/></marker>
           <marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow hot" d="M0,0 L10,5 L0,10 z"/></marker>
@@ -208,16 +208,16 @@ footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line)
         <path class="edge opt" d="M500,322 H442" marker-end="url(#ah)"/>
         <text class="lbl" x="471" y="314" text-anchor="middle">選用</text>
         <rect class="box opt" x="260" y="300" width="180" height="44" rx="8"/>
-        <text class="t" x="350" y="320" text-anchor="middle">上傳成 Google 文件</text>
-        <text class="s" x="350" y="336" text-anchor="middle">雲端硬碟 / Study</text>
+        <text class="t" x="350" y="320" text-anchor="middle">同步到 Google Drive</text>
+        <text class="s" x="350" y="336" text-anchor="middle">Google Drive 電腦版</text>
       </svg>
     </div>
-    <figcaption>處理一支影片的步驟。字幕或 Whisper 二擇一產生逐字稿；Google Drive 上傳失敗時，本機的 .md 仍會保留。</figcaption>
+    <figcaption>處理一支影片的步驟。字幕或 Whisper 二擇一產生逐字稿。同步到 Google Drive 由 Google Drive 電腦版負責，app 本身不連線 Google。</figcaption>
   </figure>
 
   <figure>
     <div class="diagram">
-      <svg viewBox="0 0 960 330" role="img" aria-label="資料流向：音訊在你的電腦上轉錄，送到 AI 服務的只有逐字稿文字；Google 文件由 app 用存在系統鑰匙圈的權杖上傳。">
+      <svg viewBox="0 0 960 330" role="img" aria-label="資料流向：音訊在你的電腦上轉錄，送到 AI 服務的只有逐字稿文字；筆記資料夾可以交給 Google Drive 電腦版同步。">
         <defs>
           <marker id="bh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0 L10,5 L0,10 z"/></marker>
           <marker id="bhh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow hot" d="M0,0 L10,5 L0,10 z"/></marker>
@@ -245,9 +245,6 @@ footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line)
         <text class="t" x="140" y="176" text-anchor="middle">筆記 .md</text>
         <text class="s" x="140" y="194" text-anchor="middle">~/YouTube-Study</text>
 
-        <rect class="box soft" x="40" y="252" width="200" height="56" rx="8"/>
-        <text class="t" x="140" y="276" text-anchor="middle">Google 登入權杖</text>
-        <text class="s" x="140" y="294" text-anchor="middle">系統鑰匙圈</text>
 
         <path class="edge" d="M240,80 H318" marker-end="url(#bh)"/>
         <text class="lbl" x="279" y="72" text-anchor="middle">執行</text>
@@ -266,22 +263,22 @@ footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line)
 
         <rect class="box" x="690" y="252" width="230" height="56" rx="8"/>
         <text class="t" x="805" y="276" text-anchor="middle">Google Drive</text>
-        <text class="s" x="805" y="294" text-anchor="middle">只能存取 app 建立的檔案</text>
+        <text class="s" x="805" y="294" text-anchor="middle">選用，由 Google Drive 電腦版同步</text>
 
         <path class="edge" d="M690,80 H572" marker-end="url(#bh)"/>
         <text class="lbl" x="631" y="72" text-anchor="middle">影片、字幕</text>
         <path class="edge hot" d="M570,180 H688" marker-end="url(#bhh)"/>
         <text class="lbl hot" x="629" y="172" text-anchor="middle">只送文字</text>
-        <path class="edge" d="M240,280 H688" marker-end="url(#bh)"/>
-        <text class="lbl" x="464" y="272" text-anchor="middle">上傳筆記（drive.file 權限）</text>
+        <path class="edge opt" d="M140,208 V280 H688" marker-end="url(#bh)"/>
+        <text class="lbl" x="414" y="272" text-anchor="middle">Google Drive 電腦版同步資料夾</text>
       </svg>
     </div>
-    <figcaption>資料流向。音訊只在你的電腦上轉錄，送到 AI 服務的是逐字稿文字；AI 金鑰由各 CLI 自己保管，Google 登入權杖存在系統鑰匙圈，app 的設定檔裡沒有任何密碼。</figcaption>
+    <figcaption>資料流向。音訊只在你的電腦上轉錄，送到 AI 服務的是逐字稿文字；AI 金鑰由各 CLI 自己保管，app 不登入 Google，設定檔裡沒有任何密碼。</figcaption>
   </figure>
 
   <div class="features">
     <div class="feature"><h3>多支影片排隊</h3><p>一行貼一個網址，依序處理；單支失敗不影響下一支，可隨時停止。</p></div>
-    <div class="feature"><h3>三家 AI 可切換</h3><p>Claude Code、Gemini CLI、Codex CLI。逐字稿太長時自動分段整理再合併。</p></div>
+    <div class="feature"><h3>三家 AI 可切換</h3><p>Claude Code、Antigravity CLI（Gemini）、Codex CLI。逐字稿太長時自動分段整理再合併。</p></div>
     <div class="feature"><h3>一鍵安裝工具</h3><p>缺少的 yt-dlp、ffmpeg、whisper 可在 app 內安裝，每個下載都驗證 SHA-256。</p></div>
     <div class="feature"><h3>固定的筆記格式</h3><p>一句話重點、重點摘要、詳細筆記、關鍵名詞、應用做法、延伸問題，可附完整逐字稿。</p></div>
   </div>
@@ -296,8 +293,8 @@ footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line)
         <tr><td>作業系統</td><td>macOS 11 以上（Apple Silicon 或 Intel）</td><td>Windows 11（或 10 1803 以上），x64 或 ARM64</td></tr>
         <tr><td>系統元件</td><td>Homebrew（用來安裝 ffmpeg、whisper）</td><td>WebView2（Windows 11 內建）</td></tr>
         <tr><td>磁碟空間</td><td colspan="2">工具約 200 MB，加上 Whisper 模型 0.5–1.6 GB</td></tr>
-        <tr><td>AI</td><td colspan="2">至少一個 AI CLI 並完成登入（Gemini、Codex 需要 Node.js 18 以上）</td></tr>
-        <tr><td>網路</td><td colspan="2">下載影片、呼叫 AI、上傳 Drive 時需要</td></tr>
+        <tr><td>AI</td><td colspan="2">至少一個 AI CLI 並完成登入（Codex 需要 Node.js 18 以上）</td></tr>
+        <tr><td>網路</td><td colspan="2">下載影片、呼叫 AI 時需要</td></tr>
       </tbody>
     </table>
   </div>
@@ -369,7 +366,7 @@ cd youtube-study</pre><button type="button" data-copy>複製</button></div>
           <thead><tr><th>AI</th><th>安裝指令</th><th>登入</th></tr></thead>
           <tbody>
             <tr><td>Claude</td><td>macOS：<code>curl -fsSL https://claude.ai/install.sh | bash</code><br>Windows PowerShell：<code>irm https://claude.ai/install.ps1 | iex</code></td><td><code>claude</code></td></tr>
-            <tr><td>Gemini</td><td><code>npm install -g @google/gemini-cli</code></td><td><code>gemini</code></td></tr>
+            <tr><td>Gemini</td><td>Antigravity CLI（取代已停止維護的 Gemini CLI）<br>macOS：<code>curl -fsSL https://antigravity.google/cli/install.sh | bash</code><br>Windows PowerShell：<code>irm https://antigravity.google/cli/install.ps1 | iex</code></td><td><code>agy</code></td></tr>
             <tr><td>ChatGPT</td><td><code>npm install -g @openai/codex</code></td><td><code>codex</code></td></tr>
           </tbody>
         </table>
@@ -378,21 +375,18 @@ cd youtube-study</pre><button type="button" data-copy>複製</button></div>
     </div></li>
 
     <li><div class="step-body">
-      <h3>連接 Google Drive<span class="opt-tag">選用</span></h3>
-      <p>不設定也可以使用，筆記會存在本機。要上傳成 Google 文件，需要一個 Google Cloud 的 OAuth 用戶端（每位發佈者做一次）：</p>
+      <h3>同步到 Google Drive<span class="opt-tag">選用</span></h3>
+      <p>不設定也可以使用，筆記會存在本機。想在雲端硬碟看到筆記：</p>
       <ol class="prose">
-        <li>到 Google Cloud Console 建立專案，在「API 和服務 → 程式庫」啟用 <strong>Google Drive API</strong>。</li>
-        <li>設定「OAuth 同意畫面」：選「外部」，範圍加入 <code>…/auth/drive.file</code>，<strong>發布狀態改為「正式版」</strong>。</li>
-        <li>「憑證 → 建立憑證 → OAuth 用戶端 ID」，類型選 <strong>桌面應用程式</strong>，下載 JSON。</li>
-        <li>在 app 的「設定 → Google Drive」按「匯入 client_secret.json…」，再按「登入」，在瀏覽器完成授權。</li>
+        <li>安裝並登入 <strong>Google Drive 電腦版</strong>（Google Drive for desktop）。</li>
+        <li>在 app 的「設定 → 輸出資料夾」按「選擇…」，選雲端硬碟裡的一個資料夾（例如「我的雲端硬碟 / Study」），按「儲存」。</li>
       </ol>
-      <p class="note"><strong>注意：</strong>發布狀態留在「測試中」的話，Google 的授權 7 天後就會失效，需要重新登入。</p>
-      <p class="sub">app 只使用 drive.file 權限，看不到你雲端硬碟裡的其他檔案，因此會在根目錄建立一個 app 專用的「Study」資料夾，不會沿用你手動建立的同名資料夾。</p>
+      <p class="sub">之後每份筆記存好就會自動同步。雲端硬碟上的檔案是 .md，不會轉成 Google 文件；app 本身不需要 Google 登入。</p>
     </div></li>
 
     <li><div class="step-body">
       <h3>開始使用</h3>
-      <p>在「處理」分頁貼上 YouTube 網址（一行一個），選擇 AI，按「開始」。完成後可以直接開啟本機筆記或 Drive 文件；「歷史紀錄」保留最近 20 筆。</p>
+      <p>在「處理」分頁貼上 YouTube 網址（一行一個），選擇 AI，按「開始」。完成後可以直接開啟筆記；「歷史紀錄」保留最近 20 筆。</p>
     </div></li>
   </ol>
 </section>
@@ -404,10 +398,9 @@ cd youtube-study</pre><button type="button" data-copy>複製</button></div>
       <thead><tr><th>狀況</th><th>處理方式</th></tr></thead>
       <tbody>
         <tr><td>「讀取影片資訊」失敗</td><td>YouTube 常改版。到「環境檢查」按 yt-dlp 旁的「更新」後再試。</td></tr>
-        <tr><td>AI「尚未登入」</td><td>在終端機執行一次該 CLI（<code>claude</code>、<code>gemini</code> 或 <code>codex</code>）完成登入。</td></tr>
+        <tr><td>AI「尚未登入」</td><td>在終端機執行一次該 CLI（<code>claude</code>、<code>agy</code> 或 <code>codex</code>）完成登入。</td></tr>
         <tr><td>AI 整理失敗</td><td>逐字稿已經保存在 <code>~/YouTube-Study/.work/&lt;影片 ID&gt;/transcript.txt</code>，不會遺失。</td></tr>
-        <tr><td>Drive「登入已失效」</td><td>到「設定」重新登入。若每週都失效，表示 OAuth 同意畫面還在「測試中」，請改為「正式版」。</td></tr>
-        <tr><td>「尚未啟用 Google Drive API」</td><td>到 Google Cloud Console 的「API 和服務 → 程式庫」啟用 Google Drive API。</td></tr>
+        <tr><td>Drive 上看不到筆記</td><td>確認 Google Drive 電腦版已登入並在同步中，且「設定 → 輸出資料夾」選在雲端硬碟裡。</td></tr>
         <tr><td>轉錄太慢</td><td>在「設定」把 Whisper 模型改成 <code>small</code>，或優先選有字幕的影片。</td></tr>
         <tr><td>處理到一半中斷</td><td>關閉 app 視窗會停止所有處理，長影片轉錄期間請保持 app 開啟。</td></tr>
       </tbody>
@@ -425,14 +418,13 @@ cd youtube-study</pre><button type="button" data-copy>複製</button></div>
         <tr><td>設定、歷史紀錄</td><td><code>~/Library/Application Support/YouTubeStudy/</code></td><td><code>%APPDATA%\YouTubeStudy\</code></td></tr>
         <tr><td>app 安裝的工具</td><td>同上資料夾的 <code>bin/</code></td><td>同上資料夾的 <code>bin\</code></td></tr>
         <tr><td>Whisper 模型</td><td><code>~/.whisper-models/</code></td><td><code>%USERPROFILE%\.whisper-models\</code></td></tr>
-        <tr><td>Google 登入權杖</td><td>鑰匙圈（YouTubeStudy）</td><td>認證管理員（YouTubeStudy）</td></tr>
       </tbody>
     </table>
   </div>
 </section>
 
 <footer>
-  目前狀態：已在 macOS 上完整測試（字幕／Whisper → Claude → 本機 .md）。Windows 版可以編譯，但尚未在 Windows 11 實機測試；Google Drive 上傳、Gemini 與 ChatGPT 摘要尚未以真實帳號測試。
+  目前狀態：已在 macOS 上完整測試（字幕／Whisper → Claude → 本機 .md）。Windows 版可以編譯，但尚未在 Windows 11 實機測試；Gemini 與 ChatGPT 摘要尚未以真實帳號測試。
 </footer>
 </div>
 

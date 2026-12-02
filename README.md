@@ -1,6 +1,7 @@
 # YouTube 學習筆記（Go + Wails 版）
 
-貼上 YouTube 網址 → 本機下載與轉錄 → AI CLI 產生繁體中文學習筆記 → 存成本機 `.md`，並上傳成 Google 文件。
+貼上 YouTube 網址 → 本機下載與轉錄 → AI CLI 產生繁體中文學習筆記 → 存成本機 `.md`。
+要同步到 Google Drive，把輸出資料夾設在「Google Drive 電腦版」的雲端硬碟資料夾裡即可，app 本身不連線 Google。
 不需要安裝 Claude 桌面版，可以打包成 macOS `.app` 和 Windows `.exe`。
 
 使用者安裝說明（含功能流程圖）：[docs/install-guide.html](docs/install-guide.html)，線上版：https://claude.ai/artifact/F2Fk3GCXSfwaDDZ7q5jZfX （私人頁面，需分享後他人才能開啟）。
@@ -25,16 +26,14 @@ YTS_LIVE=1 go test ./internal/installer -run TestLiveResolve -v  # 查詢真實�
 ```
 main.go                    Wails 視窗設定
 app.go                     綁定給前端的方法（設定、環境檢查、佇列、模型下載）與事件
-drive.go                   Drive 登入／登出／匯入用戶端，以及給 pipeline 用的上傳器
 install.go                 一鍵安裝／更新 yt-dlp 的綁定與事件
 internal/
   procs/                   執行子程序：逐行輸出、取消時結束整個程序樹、Windows 隱藏主控台視窗
   tools/                   尋找 yt-dlp / ffmpeg / whisper-cli / AI CLI；組合 PATH；Whisper 模型下載
-  ai/                      AI CLI 供應商（Claude / Gemini / Codex）、長逐字稿分段摘要
+  ai/                      AI CLI 供應商（Claude / Gemini（Antigravity CLI）/ Codex）、長逐字稿分段摘要
   pipeline/                每支影片的處理流程
   installer/               一鍵安裝 yt-dlp / ffmpeg / whisper-cli（下載 + SHA-256 驗證 + 解壓；Mac 有 brew 就用 brew）
   download/                共用下載：.part → 校驗 → 改名
-  gdrive/                  Google Drive：OAuth（loopback + PKCE）、token 存系統鑰匙圈、資料夾、上傳 Google 文件
   vtt/                     WebVTT 字幕轉純文字
   fsutil/                  跨平台安全檔名
   config/                  settings.json、history.json（放在使用者設定資料夾/YouTubeStudy）
@@ -43,13 +42,14 @@ frontend/                  原生 HTML/JS 介面（Vite）
 
 ## AI CLI
 
-提示詞一律從 **stdin** 傳入（避開 Windows 32K 命令列上限與 `.cmd` 跳脫問題），
+提示詞預設從 **stdin** 傳入（避開 Windows 32K 命令列上限與 `.cmd` 跳脫問題）；
+Antigravity CLI 沒有文件記載 stdin 用法，所以改用 `-p <提示詞>` 參數，並把分段上限調小以留在 32K 內。
 CLI 使用自己的登入狀態，app 不保存金鑰。參數可在「設定 → 進階」以 JSON 修改。
 
 | 供應商 | 預設指令 | 狀態 |
 |---|---|---|
 | Claude | `claude -p --output-format text` | ✅ Mac 實測通過（含端到端） |
-| Gemini | `gemini --skip-trust -p "<指示>"` | ⚠️ 已確認參數可執行；本機未登入，摘要內容尚未實測 |
+| Gemini | `agy --output-format text -p "<提示詞>"`（Antigravity CLI；Gemini CLI 已停止維護） | ❓ 本機未安裝，參數依官方文件設定，尚未實測 |
 | ChatGPT | `codex exec --skip-git-repo-check --sandbox read-only -` | ❓ 本機未安裝，參數未驗證 |
 
 CLI 在每支影片的空白暫存資料夾（`.work/<id>/ai`）中執行，避免讀到其他檔案。
@@ -78,7 +78,7 @@ CLI 在每支影片的空白暫存資料夾（`.work/<id>/ai`）中執行，避�
 |---|---|
 | `desktop` capability | `internal/procs` + `os/exec` |
 | `sample`（Claude） | `internal/ai`（本機 CLI，可切換三家） |
-| `mcp` → Google Drive | `internal/gdrive`（Drive REST API + OAuth，scope `drive.file`） |
+| `mcp` → Google Drive | 不上傳；輸出資料夾設在 Google Drive 電腦版的同步資料夾 |
 | `localStorage` | `settings.json` / `history.json` |
 | `notifications` | 尚未實作 |
 
@@ -103,34 +103,16 @@ CLI 在每支影片的空白暫存資料夾（`.work/<id>/ai`）中執行，避�
 
 ## Google Drive
 
-### 運作方式
-- 權限只用 `drive.file`（非敏感範圍，不需 Google 安全審查）。app **只能看到自己建立的檔案**，
-  所以會在雲端硬碟根目錄建立 app 專用的 `Study` 資料夾，不會沿用手動建立的同名資料夾。
-- 登入：在 `127.0.0.1:<隨機埠>` 接收回呼，PKCE + state 檢查，5 分鐘逾時，可取消。
-- token 存在系統鑰匙圈（macOS Keychain / Windows 認證管理員），access token 自動更新後寫回。
-- 上傳：multipart，`text/markdown` 讓 Drive 轉成 Google 文件；回 400 時改用 `text/plain`。429 / 5xx 重試兩次。
-- 資料夾 ID 快取在設定檔；資料夾被刪除或移到垃圾桶時自動重找／重建。
-- **Drive 失敗不影響本機筆記**：步驟顯示錯誤，`.md` 仍然保留。
+app 不做 Google 登入或 API 上傳。安裝 [Google Drive 電腦版](https://www.google.com/drive/download/)，
+在「設定 → 輸出資料夾 → 選擇…」選它的雲端硬碟資料夾（例如 macOS 的
+`~/Library/CloudStorage/GoogleDrive-<帳號>/我的雲端硬碟/Study`、Windows 的 `G:\我的雲端硬碟\Study`），
+筆記就會自動同步。檔案在 Drive 上是 `.md`，不會轉成 Google 文件。
 
-### 取得 OAuth 用戶端（每個發佈者做一次）
-1. [Google Cloud Console](https://console.cloud.google.com/) 建立專案。
-2. 「API 和服務 → 程式庫」啟用 **Google Drive API**。
-3. 「OAuth 同意畫面」：外部、填 app 名稱與聯絡信箱，範圍加入 `https://www.googleapis.com/auth/drive.file`。
-   **發布狀態改為「正式版」**：留在「測試中」的話，refresh token 7 天就會失效。
-4. 「憑證 → 建立憑證 → OAuth 用戶端 ID」→ 應用程式類型選 **桌面應用程式** → 下載 JSON。
-5. 兩種用法擇一：
-   - 使用者在 app 的「設定 → Google Drive → 匯入 client_secret.json…」
-   - 發佈者把用戶端內建進執行檔，使用者只要按「登入」：
-     ```bash
-     wails build -ldflags "-X youtube-study/internal/gdrive.DefaultClientID=<id> -X youtube-study/internal/gdrive.DefaultClientSecret=<secret>"
-     ```
-     （依 Google 文件，桌面應用程式的 client secret 不視為機密。）
+> 注意：處理中的暫存檔放在 `<輸出資料夾>/.work/`，也會被同步，處理完成後就會刪除（勾選「保留音訊與暫存檔」時除外）。
 
 ## 待辦
 
 ### 第二階段
-- [ ] Google Drive 真實帳號實測（目前以模擬伺服器測試 OAuth 流程、資料夾、上傳、重試、格式退回）
-- [ ] Drive：同標題文件已存在時改名或覆蓋的選項
 - [ ] 「從逐字稿重試」：摘要失敗時讀 `.work/<id>/transcript.txt` 重跑
 - [ ] 系統通知、縮到系統匣背景執行
 - [ ] 偵測 NVIDIA（`nvidia-smi`）改用 cuBLAS 版 whisper；ARM64 Windows 提示
@@ -138,10 +120,10 @@ CLI 在每支影片的空白暫存資料夾（`.work/<id>/ai`）中執行，避�
 ### 需要在 Win11 實機驗證
 - [ ] `YouTubeStudy.exe` 能否啟動（需要 WebView2，Win11 內建）
 - [ ] yt-dlp 中文標題（已設定 `--encoding utf-8` + `PYTHONIOENCODING=utf-8`）
-- [ ] npm 安裝的 `gemini.cmd` / `codex.cmd` 透過 stdin 傳入提示詞
+- [ ] npm 安裝的 `codex.cmd` 透過 stdin 傳入提示詞
+- [ ] Antigravity CLI（`agy`）以 `-p` 參數傳入中文長提示詞、`%LOCALAPPDATA%\agy\bin` 路徑
 - [ ] 停止按鈕：`taskkill /T` 能否結束 `.cmd → node.exe` 整串子程序
 - [ ] 中文使用者名稱路徑
-- [ ] Windows 認證管理員存取 token、OAuth 回呼時防火牆是否跳出提示（只監聽 127.0.0.1，預期不會）
 - [ ] SmartScreen：未簽章的 exe 第一次執行要按「其他資訊 → 仍要執行」
 - [ ] 一鍵安裝實際下載與執行（目前用模擬伺服器測試解壓與校驗、用真實 API 驗證下載網址）：
       whisper zip 內的實際資料夾結構與 DLL、gyan zip 結構、Defender 是否攔截新下載的 exe

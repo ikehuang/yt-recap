@@ -19,28 +19,20 @@ type Settings struct {
 	KeepAudio         bool              `json:"keepAudio"`         // 保留 .work/<id>/
 	IncludeTranscript bool              `json:"includeTranscript"` // 筆記附上完整逐字稿
 	WhisperModel      string            `json:"whisperModel"`      // 名稱（small）或完整路徑；空白 = 自動
-	Provider          string            `json:"provider"`          // claude / gemini / codex
+	Provider          string            `json:"provider"`          // claude / gemini（Antigravity CLI）/ codex
 	Template          string            `json:"template"`          // 摘要版型 ID（內建或 custom:<檔名>）
 	Providers         []ai.Provider     `json:"providers"`
 	ToolPaths         map[string]string `json:"toolPaths"` // 手動指定 yt-dlp / ffmpeg / whisper-cli 路徑
-
-	// Google Drive
-	DriveEnabled      bool   `json:"driveEnabled"`
-	DriveFolder       string `json:"driveFolder"`       // 雲端硬碟根目錄下的資料夾名稱，預設 Study
-	DriveFolderID     string `json:"driveFolderId"`     // 快取，失效時自動重找
-	DriveClientID     string `json:"driveClientId"`     // 空白 = 使用內建用戶端（若有）
-	DriveClientSecret string `json:"driveClientSecret"` // 桌面應用程式的 secret 依 Google 文件不屬機密
 }
 
 // HistoryItem 是一筆處理紀錄。
 type HistoryItem struct {
-	Title     string `json:"title"`
-	URL       string `json:"url"`
-	Path      string `json:"path"`
-	Provider  string `json:"provider"`
-	Source    string `json:"source"` // Whisper / YouTube 字幕
-	Date      string `json:"date"`
-	DriveLink string `json:"driveLink,omitempty"`
+	Title    string `json:"title"`
+	URL      string `json:"url"`
+	Path     string `json:"path"`
+	Provider string `json:"provider"`
+	Source   string `json:"source"` // Whisper / YouTube 字幕
+	Date     string `json:"date"`
 }
 
 const maxHistory = 20
@@ -61,7 +53,6 @@ func Default() Settings {
 		Provider:          "claude",
 		Template:          ai.DefaultTemplateID,
 		Providers:         ai.Defaults(),
-		DriveFolder:       "Study",
 		ToolPaths:         map[string]string{},
 	}
 }
@@ -76,8 +67,16 @@ func Load() Settings {
 	}
 	// 新版本加了供應商時，補進舊設定檔
 	have := map[string]bool{}
-	for _, p := range s.Providers {
+	for i, p := range s.Providers {
 		have[p.ID] = true
+		// Gemini CLI 已停止維護：舊設定檔裡的 gemini 指令換成新的 Antigravity CLI 預設值
+		if p.ID == "gemini" && p.Command == "gemini" {
+			for _, d := range ai.Defaults() {
+				if d.ID == "gemini" {
+					s.Providers[i] = d
+				}
+			}
+		}
 	}
 	for _, p := range ai.Defaults() {
 		if !have[p.ID] {
@@ -89,9 +88,6 @@ func Load() Settings {
 	}
 	if s.Template == "" {
 		s.Template = ai.DefaultTemplateID
-	}
-	if s.DriveFolder == "" {
-		s.DriveFolder = "Study"
 	}
 	return s
 }
