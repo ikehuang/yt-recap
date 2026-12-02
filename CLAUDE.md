@@ -50,6 +50,7 @@ Only one queue, one install, and one login can run at a time. Each is guarded by
 - Gemini needs `--skip-trust` to run headless.
 - Codex args are unverified.
 - `Summarize` splits a transcript into chunks when it exceeds the provider's `MaxChars`, then merges the chunk summaries.
+- Summary templates (`internal/ai/templates.go`): built-ins plus `.md` files in `AppDir()/templates` (optional `name:`/`description:` front matter, ID `custom:<filename>`). `Template.Instructions()` wraps the body with shared rules that keep output to Markdown that survives Google Docs import (no HTML or Mermaid). Unknown IDs fall back to `study`. The chunk prompts ignore the template; only the single-pass and final-merge prompts use it.
 
 **Settings** (`internal/config`). `settings.json` and `history.json` live under `os.UserConfigDir()/YouTubeStudy`.
 - Use `config.Update(fn)` (read-modify-write) from background code.

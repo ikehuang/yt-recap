@@ -26,6 +26,9 @@
         <label class="inline">AI
           <select id="quick-provider"></select>
         </label>
+        <label class="inline">版型
+          <select id="quick-template"></select>
+        </label>
         <span class="spacer"></span>
         <button id="btn-stop" class="secondary" disabled>停止</button>
         <button id="btn-start" class="primary">開始</button>
@@ -45,8 +48,14 @@
     </div>
 
     <div class="card" id="summary-card" hidden>
-      <h2>摘要預覽</h2>
-      <pre id="summary" class="summary"></pre>
+      <div class="row">
+        <h2 style="margin:0">摘要預覽</h2>
+        <span class="spacer"></span>
+        <button id="btn-summary-raw" class="secondary small">顯示 Markdown 原文</button>
+        <button id="btn-summary-copy" class="secondary small">複製 Markdown</button>
+      </div>
+      <div id="summary" class="summary md"></div>
+      <pre id="summary-raw" class="summary raw" hidden></pre>
     </div>
 
     <details class="card">
@@ -88,6 +97,13 @@
       </label>
       <label>Whisper 模型（名稱或完整路徑，空白 = 自動）<input id="s-whisperModel" type="text" placeholder="例如 small"/></label>
       <label>AI 供應商 <select id="s-provider"></select></label>
+      <label>摘要版型 <select id="s-template"></select></label>
+      <div id="template-desc" class="muted small template-desc"></div>
+      <div class="row template-actions">
+        <button id="btn-open-templates" class="secondary small">開啟自訂版型資料夾</button>
+        <button id="btn-reload-templates" class="secondary small">重新載入版型</button>
+      </div>
+      <p class="muted small">自訂版型：在資料夾裡放 .md 檔，寫下你要的段落結構。檔案開頭可以加 <code>name:</code> 與 <code>description:</code>（參考資料夾裡的範例）。</p>
       <label class="check"><input id="s-useSubtitles" type="checkbox"/> 優先使用 YouTube 人工字幕</label>
       <label class="check"><input id="s-includeTranscript" type="checkbox"/> 筆記附上完整逐字稿</label>
       <label class="check"><input id="s-keepAudio" type="checkbox"/> 保留音訊與暫存檔</label>

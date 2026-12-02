@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -259,4 +260,21 @@ func (e *emitter) Log(line string) {
 }
 func (e *emitter) SummaryChunk(text string) {
 	wruntime.EventsEmit(e.ctx, "summary", map[string]any{"index": e.index, "text": text})
+}
+
+// ---------- 摘要版型 ----------
+
+// ListTemplates 回傳內建與自訂版型。
+func (a *App) ListTemplates() []ai.Template { return ai.LoadTemplates() }
+
+// OpenTemplatesFolder 開啟自訂版型資料夾；第一次開啟時放一個範例檔。
+func (a *App) OpenTemplatesFolder() error {
+	dir := ai.TemplatesDir()
+	if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+		_ = os.WriteFile(filepath.Join(dir, "範例版型.md"), []byte(ai.ExampleTemplate), 0o644)
+	}
+	return a.OpenPath(dir)
 }

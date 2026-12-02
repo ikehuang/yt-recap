@@ -64,7 +64,37 @@ button.small { padding: 3px 10px; font-size: 12px; }
 
 .result { margin-top: 10px; padding: 10px; border-radius: 8px; background: var(--bg); }
 .result.error { color: var(--err); }
-.summary { white-space: pre-wrap; max-height: 420px; overflow: auto; margin: 0; font-family: inherit; font-size: 13px; }
+.summary { max-height: 520px; overflow: auto; margin: 10px 0 0; font-size: 13.5px; }
+.summary.raw { white-space: pre-wrap; font-size: 12px; }
+.template-desc { margin: -6px 0 4px; }
+.template-actions { margin: 0 0 4px; }
+optgroup { font-style: normal; }
+
+/* Markdown 排版 */
+.md { line-height: 1.7; overflow-wrap: anywhere; }
+.md > :first-child { margin-top: 0; }
+.md h1 { font-size: 18px; margin: 18px 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--accent); }
+.md h2 { font-size: 15.5px; margin: 20px 0 8px; padding-left: 10px; border-left: 3px solid var(--accent); }
+.md h3 { font-size: 14px; margin: 14px 0 6px; color: var(--text); }
+.md h4, .md h5, .md h6 { font-size: 13.5px; margin: 12px 0 4px; }
+.md p { margin: 6px 0; }
+.md ul, .md ol { margin: 6px 0; padding-left: 22px; }
+.md li { margin: 3px 0; }
+.md li::marker { color: var(--accent); }
+.md strong { color: var(--text); font-weight: 650; background: linear-gradient(transparent 62%, color-mix(in srgb, var(--accent) 22%, transparent) 0); }
+.md blockquote { margin: 10px 0; padding: 8px 12px; border-left: 3px solid var(--warn); border-radius: 0 8px 8px 0;
+  background: color-mix(in srgb, var(--warn) 9%, var(--card)); }
+.md blockquote p { margin: 2px 0; }
+.md table { width: 100%; margin: 10px 0; border: 1px solid var(--border); border-radius: 8px; border-collapse: separate; border-spacing: 0; overflow: hidden; font-size: 13px; }
+.md th, .md td { padding: 7px 10px; border-top: 1px solid var(--border); text-align: left; vertical-align: top; }
+.md th { background: var(--track); font-weight: 600; border-top: none; }
+.md tr:nth-child(even) td { background: color-mix(in srgb, var(--track) 45%, transparent); }
+.md td + td, .md th + th { border-left: 1px solid var(--border); }
+.md code { background: var(--track); padding: 1px 5px; border-radius: 4px; }
+.md pre { background: var(--track); padding: 10px; border-radius: 8px; overflow: auto; }
+.md pre code { background: none; padding: 0; }
+.md hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+.md a { color: var(--accent); }
 .log { white-space: pre-wrap; max-height: 260px; overflow: auto; color: var(--muted); }
 
 table { width: 100%; border-collapse: collapse; }

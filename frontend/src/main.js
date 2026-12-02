@@ -1,7 +1,9 @@
 import './style.css';
+import { marked } from 'marked';
+import DOMPurify from 'dompurify';
 import {
   GetSettings, SaveSettings, ResetProviders, CheckEnv, DownloadModel, CancelDownload,
-  Start, Stop, History, OpenPath, OpenURL,
+  Start, Stop, History, OpenPath, OpenURL, ListTemplates, OpenTemplatesFolder,
   InstallTools, UpdateYtDlp, CancelInstall,
   GetDriveStatus, ImportClientSecret, ClearDriveClient, DriveLogin, DriveCancelLogin, DriveLogout,
 } from '../wailsjs/go/main/App';
@@ -19,6 +21,11 @@ const ICONS = { pending: '○', running: '◐', done: '●', skipped: '–', err
 
 let settings = null;
 let running = false;
+let templates = [];
+let summaryText = '';
+let summaryFrame = 0;
+
+marked.setOptions({ gfm: true, breaks: true });
 
 // ---------- 分頁 ----------
 document.querySelectorAll('.tabs button').forEach((btn) => {
@@ -35,6 +42,7 @@ document.querySelectorAll('.tabs button').forEach((btn) => {
 async function loadSettings() {
   settings = await GetSettings();
   fillProviderSelects();
+  await loadTemplates();
   $('#s-outputDir').value = settings.outputDir;
   $('#s-language').value = settings.language;
   $('#s-whisperModel').value = settings.whisperModel || '';
@@ -54,6 +62,44 @@ function fillProviderSelects() {
   }
 }
 
+async function loadTemplates() {
+  templates = await ListTemplates();
+  const group = (custom) => templates.filter((t) => t.custom === custom)
+    .map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
+  const custom = group(true);
+  const opts = `<optgroup label="內建">${group(false)}</optgroup>` +
+    (custom ? `<optgroup label="自訂">${custom}</optgroup>` : '');
+  const current = templates.some((t) => t.id === settings.template) ? settings.template : templates[0]?.id;
+  for (const sel of [$('#quick-template'), $('#s-template')]) {
+    sel.innerHTML = opts;
+    sel.value = current;
+  }
+  showTemplateDesc();
+}
+
+function showTemplateDesc() {
+  const t = templates.find((x) => x.id === $('#s-template').value);
+  $('#template-desc').textContent = t ? (t.description || (t.custom ? `自訂版型：${t.path}` : '')) : '';
+  $('#quick-template').title = t?.description || '';
+}
+
+$('#s-template').addEventListener('change', showTemplateDesc);
+
+$('#quick-template').addEventListener('change', async (e) => {
+  settings.template = e.target.value;
+  $('#s-template').value = settings.template;
+  showTemplateDesc();
+  await SaveSettings(settings);
+});
+
+$('#btn-open-templates').addEventListener('click', async () => {
+  try { await OpenTemplatesFolder(); } catch (e) { flash(e.message || e, true); }
+});
+$('#btn-reload-templates').addEventListener('click', async () => {
+  await loadTemplates();
+  flash(`已載入 ${templates.length} 個版型`);
+});
+
 function readSettingsForm() {
   const providers = JSON.parse($('#s-providers').value); // 格式錯誤會丟例外
   return {
@@ -62,6 +108,7 @@ function readSettingsForm() {
     language: $('#s-language').value,
     whisperModel: $('#s-whisperModel').value.trim(),
     provider: $('#s-provider').value,
+    template: $('#s-template').value,
     useSubtitles: $('#s-useSubtitles').checked,
     includeTranscript: $('#s-includeTranscript').checked,
     keepAudio: $('#s-keepAudio').checked,
@@ -106,7 +153,9 @@ function resetSteps() {
   $('#steps').innerHTML = STEPS.map(([id, label]) =>
     `<li data-step="${id}" data-status="pending"><span class="icon">${ICONS.pending}</span><span>${label}</span><span class="detail"></span></li>`).join('');
   setProgress(0, '');
-  $('#summary').textContent = '';
+  summaryText = '';
+  $('#summary').innerHTML = '';
+  $('#summary-raw').textContent = '';
   $('#summary-card').hidden = true;
   $('#job-result').hidden = true;
 }
@@ -156,11 +205,46 @@ EventsOn('step', ({ step, status, detail }) => {
 
 EventsOn('progress', ({ pct, label }) => setProgress(pct, label));
 
+// 摘要預覽：AI 串流輸出時逐步排版（每個畫面更新一次，避免太頻繁重繪）
+function renderSummary() {
+  summaryFrame = 0;
+  for (const el of [$('#summary'), $('#summary-raw')]) {
+    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    if (el.id === 'summary') el.innerHTML = DOMPurify.sanitize(marked.parse(summaryText));
+    else el.textContent = summaryText;
+    if (atBottom) el.scrollTop = el.scrollHeight;
+  }
+}
+
 EventsOn('summary', ({ text }) => {
   $('#summary-card').hidden = false;
-  const el = $('#summary');
-  el.textContent += text;
-  el.scrollTop = el.scrollHeight;
+  summaryText += text;
+  if (!summaryFrame) summaryFrame = requestAnimationFrame(renderSummary);
+});
+
+$('#btn-summary-raw').addEventListener('click', () => {
+  const raw = $('#summary-raw');
+  raw.hidden = !raw.hidden;
+  $('#summary').hidden = !raw.hidden;
+  $('#btn-summary-raw').textContent = raw.hidden ? '顯示 Markdown 原文' : '顯示排版預覽';
+});
+
+$('#btn-summary-copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(summaryText);
+    $('#btn-summary-copy').textContent = '已複製';
+  } catch {
+    $('#btn-summary-copy').textContent = '複製失敗';
+  }
+  setTimeout(() => { $('#btn-summary-copy').textContent = '複製 Markdown'; }, 1500);
+});
+
+// 摘要裡的連結用系統瀏覽器開啟，不要在 app 視窗裡跳轉
+$('#summary').addEventListener('click', (e) => {
+  const a = e.target.closest('a');
+  if (!a) return;
+  e.preventDefault();
+  if (a.href.startsWith('https://')) OpenURL(a.href);
 });
 
 EventsOn('log', (line) => {

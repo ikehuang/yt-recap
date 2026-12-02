@@ -52,6 +52,28 @@ export namespace ai {
 	        this.available = source["available"];
 	    }
 	}
+	export class Template {
+	    id: string;
+	    name: string;
+	    description: string;
+	    body: string;
+	    custom: boolean;
+	    path?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Template(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.description = source["description"];
+	        this.body = source["body"];
+	        this.custom = source["custom"];
+	        this.path = source["path"];
+	    }
+	}
 
 }
 
@@ -89,6 +111,7 @@ export namespace config {
 	    includeTranscript: boolean;
 	    whisperModel: string;
 	    provider: string;
+	    template: string;
 	    providers: ai.Provider[];
 	    toolPaths: Record<string, string>;
 	    driveEnabled: boolean;
@@ -110,6 +133,7 @@ export namespace config {
 	        this.includeTranscript = source["includeTranscript"];
 	        this.whisperModel = source["whisperModel"];
 	        this.provider = source["provider"];
+	        this.template = source["template"];
 	        this.providers = this.convertValues(source["providers"], ai.Provider);
 	        this.toolPaths = source["toolPaths"];
 	        this.driveEnabled = source["driveEnabled"];

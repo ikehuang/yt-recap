@@ -152,7 +152,8 @@ func Run(ctx context.Context, url string, s config.Settings, r Reporter, up Uplo
 	r.Step(StepSummarize, "running", provider.Name)
 	r.Progress(-1, "AI 整理中…")
 	aiDir := filepath.Join(work, "ai") // 空資料夾，避免 CLI 讀到其他檔案
-	summary, err := ai.Summarize(ctx, provider, ai.Meta{Title: info.Title, Channel: info.Channel},
+	tmpl := ai.FindTemplate(s.Template)
+	summary, err := ai.Summarize(ctx, provider, tmpl, ai.Meta{Title: info.Title, Channel: info.Channel},
 		transcript, aiDir, r.SummaryChunk, func(msg string) { r.Step(StepSummarize, "running", msg) })
 	if err != nil {
 		r.Step(StepSummarize, "error", err.Error())
@@ -162,7 +163,7 @@ func Run(ctx context.Context, url string, s config.Settings, r Reporter, up Uplo
 
 	// 7. 寫入本機 .md
 	r.Step(StepSave, "running", "")
-	doc := buildDoc(url, info, source, provider.Name, summary, transcript, s.IncludeTranscript)
+	doc := buildDoc(url, info, source, provider.Name, tmpl.Name, summary, transcript, s.IncludeTranscript)
 	path := uniquePath(filepath.Join(s.OutputDir, fsutil.SafeName(info.Title)+".md"))
 	if err := os.WriteFile(path, []byte(doc), 0o644); err != nil {
 		r.Step(StepSave, "error", err.Error())
@@ -334,11 +335,11 @@ func findAudio(work string) string {
 	return ""
 }
 
-func buildDoc(url string, info videoInfo, source, provider, summary, transcript string, withTranscript bool) string {
+func buildDoc(url string, info videoInfo, source, provider, template, summary, transcript string, withTranscript bool) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "> 來源：%s\n", url)
-	fmt.Fprintf(&b, "> 頻道：%s｜長度：%s｜逐字稿：%s｜摘要：%s｜整理日期：%s\n\n",
-		info.Channel, fmtDuration(info.Duration), source, provider, time.Now().Format("2006-01-02"))
+	fmt.Fprintf(&b, "> 頻道：%s｜長度：%s｜逐字稿：%s｜摘要：%s｜版型：%s｜整理日期：%s\n\n",
+		info.Channel, fmtDuration(info.Duration), source, provider, template, time.Now().Format("2006-01-02"))
 	b.WriteString(strings.TrimSpace(summary))
 	b.WriteString("\n")
 	if withTranscript {

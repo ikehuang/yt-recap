@@ -54,8 +54,16 @@ export function InstallTools(arg1) {
   return window['go']['main']['App']['InstallTools'](arg1);
 }
 
+export function ListTemplates() {
+  return window['go']['main']['App']['ListTemplates']();
+}
+
 export function OpenPath(arg1) {
   return window['go']['main']['App']['OpenPath'](arg1);
+}
+
+export function OpenTemplatesFolder() {
+  return window['go']['main']['App']['OpenTemplatesFolder']();
 }
 
 export function OpenURL(arg1) {

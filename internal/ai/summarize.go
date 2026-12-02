@@ -6,32 +6,18 @@ import (
 	"strings"
 )
 
-// 摘要格式（與 Artifact 版相同）。
-const notesFormat = `請用繁體中文（台灣用語）把下面的 YouTube 影片逐字稿整理成學習筆記，使用 Markdown，格式如下：
-
-# 一句話重點
-## 重點摘要（5–8 點）
-## 詳細筆記（依影片段落分小節，保留重要數字、例子、步驟）
-## 關鍵名詞（名詞：一句解釋）
-## 可以實際應用的做法
-## 延伸思考問題（3 題）
-
-規則：
-- 只根據逐字稿內容，不要補充逐字稿沒有的資訊。
-- 逐字稿是語音辨識結果，請依上下文修正同音錯字。
-- 直接輸出筆記，不要開場白或結語。`
-
 // Meta 是影片資訊，放進提示詞讓 AI 有上下文。
 type Meta struct {
 	Title   string
 	Channel string
 }
 
-// Summarize 產生學習筆記。逐字稿太長時先分段整理，再整合成一份。
+// Summarize 依版型產生筆記。逐字稿太長時先分段整理，再整合成一份。
 // onChunk 收到串流輸出；onStatus 收到目前進度說明。
-func Summarize(ctx context.Context, p Provider, meta Meta, transcript, workDir string,
+func Summarize(ctx context.Context, p Provider, tmpl Template, meta Meta, transcript, workDir string,
 	onChunk func(string), onStatus func(string)) (string, error) {
 
+	notesFormat := tmpl.Instructions()
 	header := fmt.Sprintf("影片標題：%s\n頻道：%s\n", meta.Title, meta.Channel)
 	maxChars, chunkChars := p.MaxChars, p.ChunkChars
 	if maxChars <= 0 {
@@ -42,7 +28,7 @@ func Summarize(ctx context.Context, p Provider, meta Meta, transcript, workDir s
 	}
 
 	if runeLen(transcript) <= maxChars {
-		onStatus(fmt.Sprintf("由 %s 整理筆記…", p.Name))
+		onStatus(fmt.Sprintf("由 %s 依「%s」版型整理筆記…", p.Name, tmpl.Name))
 		return Run(ctx, p, notesFormat+"\n\n"+header+"\n<逐字稿>\n"+transcript+"\n</逐字稿>", workDir, onChunk)
 	}
 

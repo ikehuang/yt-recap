@@ -20,6 +20,7 @@ type Settings struct {
 	IncludeTranscript bool              `json:"includeTranscript"` // 筆記附上完整逐字稿
 	WhisperModel      string            `json:"whisperModel"`      // 名稱（small）或完整路徑；空白 = 自動
 	Provider          string            `json:"provider"`          // claude / gemini / codex
+	Template          string            `json:"template"`          // 摘要版型 ID（內建或 custom:<檔名>）
 	Providers         []ai.Provider     `json:"providers"`
 	ToolPaths         map[string]string `json:"toolPaths"` // 手動指定 yt-dlp / ffmpeg / whisper-cli 路徑
 
@@ -58,6 +59,7 @@ func Default() Settings {
 		UseSubtitles:      true,
 		IncludeTranscript: true,
 		Provider:          "claude",
+		Template:          ai.DefaultTemplateID,
 		Providers:         ai.Defaults(),
 		DriveFolder:       "Study",
 		ToolPaths:         map[string]string{},
@@ -84,6 +86,9 @@ func Load() Settings {
 	}
 	if s.ToolPaths == nil {
 		s.ToolPaths = map[string]string{}
+	}
+	if s.Template == "" {
+		s.Template = ai.DefaultTemplateID
 	}
 	if s.DriveFolder == "" {
 		s.DriveFolder = "Study"
