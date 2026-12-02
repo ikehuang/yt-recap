@@ -308,6 +308,7 @@ func findAudio(work string) string {
 
 func buildDoc(url string, info videoInfo, source, provider, template, summary, transcript string, withTranscript bool) string {
 	var b strings.Builder
+	b.WriteString(videoEmbed(info))
 	fmt.Fprintf(&b, "> 來源：%s\n", url)
 	fmt.Fprintf(&b, "> 頻道：%s｜長度：%s｜逐字稿：%s｜摘要：%s｜版型：%s｜整理日期：%s\n\n",
 		info.Channel, fmtDuration(info.Duration), source, provider, template, time.Now().Format("2006-01-02"))
@@ -319,6 +320,17 @@ func buildDoc(url string, info videoInfo, source, provider, template, summary, t
 		b.WriteString("\n")
 	}
 	return b.String()
+}
+
+// videoEmbed 產生「點封面開影片」的 Markdown：[![標題](封面)](影片網址)。
+// Markdown 不能直接嵌入播放器，所以用 YouTube 預設封面 hqdefault.jpg（每支影片都有）包在連結裡。
+func videoEmbed(info videoInfo) string {
+	if info.ID == "" {
+		return ""
+	}
+	alt := strings.NewReplacer("[", "\\[", "]", "\\]").Replace(info.Title)
+	watch := "https://www.youtube.com/watch?v=" + info.ID
+	return fmt.Sprintf("[![%s](https://img.youtube.com/vi/%s/hqdefault.jpg)](%s)\n\n", alt, info.ID, watch)
 }
 
 // uniquePath 檔名重複時加上 (2)、(3)…
