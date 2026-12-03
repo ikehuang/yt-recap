@@ -1,4 +1,4 @@
-<title>YouTube 學習筆記安裝指南</title>
+<title>YT Recap 安裝指南</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -131,7 +131,7 @@ footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line)
 
 <header>
   <div class="eyebrow">安裝說明 · macOS / Windows 11</div>
-  <h1>YouTube 學習筆記</h1>
+  <h1>YT Recap</h1>
   <p class="lede">貼上 YouTube 網址，app 會在你的電腦上下載與轉錄，交給你選的 AI 整理成繁體中文學習筆記，存成 Markdown，也可以讓 Google Drive 電腦版自動同步到雲端硬碟。</p>
   <div class="meta">
     <span class="chip">Go + Wails 桌面 app</span>
@@ -230,7 +230,7 @@ footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line)
 
         <!-- 電腦內 -->
         <rect class="box" x="40" y="52" width="200" height="56" rx="8"/>
-        <text class="t" x="140" y="76" text-anchor="middle">YouTube 學習筆記</text>
+        <text class="t" x="140" y="76" text-anchor="middle">YT Recap</text>
         <text class="s" x="140" y="94" text-anchor="middle">app</text>
 
         <rect class="box soft" x="320" y="52" width="250" height="56" rx="8"/>
@@ -306,18 +306,18 @@ footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line)
   <ol class="steps">
     <li><div class="step-body">
       <h3>取得 app</h3>
-      <p>目前沒有發佈安裝檔，需要從原始碼建置一次（需要 Go 1.23 以上、Node.js 18 以上）。GitHub repo 目前是私人的，需要存取權限。</p>
+      <p>目前沒有發佈安裝檔，需要從原始碼建置一次（需要 Go 1.26 以上、Node.js 18 以上）。</p>
       <div class="cmd"><pre>go install github.com/wailsapp/wails/v2/cmd/wails@latest
-git clone https://github.com/ikehuang/youtube-study.git
-cd youtube-study</pre><button type="button" data-copy>複製</button></div>
+git clone https://github.com/ikehuang/yt-recap.git
+cd yt-recap</pre><button type="button" data-copy>複製</button></div>
       <div class="platforms">
         <div class="platform"><h4>MACOS</h4>
           <div class="cmd"><pre>wails build</pre><button type="button" data-copy>複製</button></div>
-          <p>產出 <code>build/bin/youtube-study.app</code>，拖到「應用程式」資料夾。</p>
+          <p>產出 <code>build/bin/yt-recap.app</code>，拖到「應用程式」資料夾。</p>
         </div>
         <div class="platform"><h4>WINDOWS</h4>
           <div class="cmd"><pre>wails build -platform windows/amd64</pre><button type="button" data-copy>複製</button></div>
-          <p>產出 <code>build\bin\YouTubeStudy.exe</code>。ARM 電腦改用 <code>windows/arm64</code>。也可以在 Mac 上交叉編譯後複製過去。</p>
+          <p>產出 <code>build\bin\YT-Recap.exe</code>。ARM 電腦改用 <code>windows/arm64</code>。也可以在 Mac 上交叉編譯後複製過去。</p>
         </div>
       </div>
     </div></li>

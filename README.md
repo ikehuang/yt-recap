@@ -1,19 +1,22 @@
-# YouTube 學習筆記（Go + Wails 版）
+# YT Recap — YouTube 影片學習筆記（Go + Wails）
 
 貼上 YouTube 網址 → 本機下載與轉錄 → AI CLI 產生繁體中文學習筆記 → 存成本機 `.md`。
 要同步到 Google Drive，把輸出資料夾設在「Google Drive 電腦版」的雲端硬碟資料夾裡即可，app 本身不連線 Google。
 不需要安裝 Claude 桌面版，可以打包成 macOS `.app` 和 Windows `.exe`。
 
-使用者安裝說明（含功能流程圖）：[docs/install-guide.html](docs/install-guide.html)，線上版：https://claude.ai/artifact/F2Fk3GCXSfwaDDZ7q5jZfX （私人頁面，需分享後他人才能開啟）。
+使用者安裝說明（含功能流程圖）：[docs/install-guide.html](docs/install-guide.html)。
+
+> **免責聲明**：本工具僅供個人學習使用。下載與轉錄影片內容時，請遵守 YouTube 服務條款與內容的著作權，
+> 不要散布下載的音訊或逐字稿。本專案與 YouTube／Google 沒有任何關聯。
 
 ## 開發
 
-需要：Go 1.23+、Node 18+、Wails v2（`go install github.com/wailsapp/wails/v2/cmd/wails@latest`）
+需要：Go 1.26+、Node 18+、Wails v2（`go install github.com/wailsapp/wails/v2/cmd/wails@latest`）
 
 ```bash
 wails dev                                # 開發模式（熱重載）
-wails build                              # macOS → build/bin/youtube-study.app
-wails build -platform windows/amd64      # Windows → build/bin/YouTubeStudy.exe（可在 Mac 交叉編譯）
+wails build                              # macOS → build/bin/yt-recap.app
+wails build -platform windows/amd64      # Windows → build/bin/YT-Recap.exe（可在 Mac 交叉編譯）
 wails build -platform windows/amd64 -nsis  # Windows 安裝程式（需要 makensis）
 go test ./internal/...                   # 單元測試
 YTS_LIVE=1 go test ./internal/ai -run TestLive -v        # 實際呼叫已登入的 AI CLI
@@ -72,16 +75,6 @@ CLI 在每支影片的空白暫存資料夾（`.work/<id>/ai`）中執行，避�
 所有版型都會附上共用規則：只根據逐字稿、修正同音錯字，而且只用 Google 文件也能保留的 Markdown（標題、清單、表格、引用、粗體），
 不用 HTML 或 Mermaid。App 內的摘要預覽會即時排版，也可以切換成 Markdown 原文或一鍵複製。
 
-## 與 Artifact 版的對應
-
-| Artifact | Go 版 |
-|---|---|
-| `desktop` capability | `internal/procs` + `os/exec` |
-| `sample`（Claude） | `internal/ai`（本機 CLI，可切換三家） |
-| `mcp` → Google Drive | 不上傳；輸出資料夾設在 Google Drive 電腦版的同步資料夾 |
-| `localStorage` | `settings.json` / `history.json` |
-| `notifications` | 尚未實作 |
-
 ## 一鍵安裝工具
 
 「環境檢查」頁的「一鍵安裝缺少的工具」，或各工具旁的「安裝」按鈕。全部裝到 app 自己的資料夾
@@ -96,7 +89,7 @@ CLI 在每支影片的空白暫存資料夾（`.work/<id>/ai`）中執行，避�
 - **校驗**：GitHub 檔案使用 release API 提供的 SHA-256 digest；API 被限流時，yt-dlp 改用官方 `SHA2-256SUMS`；
   ffmpeg 使用 gyan.dev 的 `.sha256`。不符就刪除，不會留下檔案。
 - **whisper.cpp 注意**：正式版（例如 `v1.9.6`）**不附執行檔**，zip 在 `bNNNN` 預發布版。
-  所以 `releases/latest/download/whisper-bin-x64.zip`（Artifact 版的做法）現在會失敗；這裡改為掃描最近 15 個 release。
+  所以 `releases/latest/download/whisper-bin-x64.zip` 現在會失敗；這裡改為掃描最近 15 個 release。
 - 解壓時只取檔名寫入目標資料夾，不會因 zip 內的 `../` 寫到外面。
 - **更新 yt-dlp**：自己下載的 → 重新下載最新版（有校驗）；brew 安裝的 → `brew upgrade yt-dlp`；其他 → `yt-dlp -U`。
   影片資訊步驟失敗時，錯誤訊息會提示更新 yt-dlp。
@@ -118,7 +111,7 @@ app 不做 Google 登入或 API 上傳。安裝 [Google Drive 電腦版](https:/
 - [ ] 偵測 NVIDIA（`nvidia-smi`）改用 cuBLAS 版 whisper；ARM64 Windows 提示
 
 ### 需要在 Win11 實機驗證
-- [ ] `YouTubeStudy.exe` 能否啟動（需要 WebView2，Win11 內建）
+- [ ] `YT-Recap.exe` 能否啟動（需要 WebView2，Win11 內建）
 - [ ] yt-dlp 中文標題（已設定 `--encoding utf-8` + `PYTHONIOENCODING=utf-8`）
 - [ ] npm 安裝的 `codex.cmd` 透過 stdin 傳入提示詞
 - [ ] Antigravity CLI（`agy`）以 `-p` 參數傳入中文長提示詞、`%LOCALAPPDATA%\agy\bin` 路徑
@@ -132,3 +125,7 @@ app 不做 Google 登入或 API 上傳。安裝 [Google Drive 電腦版](https:/
 - [x] App 圖示（`build/appicon.png`、`build/windows/icon.ico`）
 - [ ] Windows 簽章或上架 Microsoft Store（MSIX）
 - [ ] macOS 公證（Apple Developer 帳號）
+
+## 授權
+
+[MIT](LICENSE)

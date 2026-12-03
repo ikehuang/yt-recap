@@ -1,4 +1,4 @@
-module youtube-study
+module yt-recap
 
 go 1.26.0
 

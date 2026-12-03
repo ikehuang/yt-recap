@@ -20,9 +20,9 @@ import (
 	"runtime"
 	"strings"
 
-	"youtube-study/internal/download"
-	"youtube-study/internal/procs"
-	"youtube-study/internal/tools"
+	"yt-recap/internal/download"
+	"yt-recap/internal/procs"
+	"yt-recap/internal/tools"
 )
 
 // 下載來源（測試時可替換）。
@@ -230,7 +230,7 @@ type Asset struct {
 func githubAsset(ctx context.Context, repo string, names ...string) (Asset, error) {
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, GitHubAPI+"/repos/"+repo+"/releases?per_page=15", nil)
 	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "YouTubeStudy")
+	req.Header.Set("User-Agent", "yt-recap")
 	resp, err := download.Client.Do(req)
 	if err != nil {
 		return Asset{}, err

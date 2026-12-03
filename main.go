@@ -17,7 +17,7 @@ func main() {
 
 	// Create application with options
 	err := wails.Run(&options.App{
-		Title:     "YouTube 學習筆記",
+		Title:     "YT Recap",
 		Width:     1100,
 		Height:    820,
 		MinWidth:  760,

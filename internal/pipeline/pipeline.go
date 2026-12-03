@@ -14,12 +14,12 @@ import (
 	"strings"
 	"time"
 
-	"youtube-study/internal/ai"
-	"youtube-study/internal/config"
-	"youtube-study/internal/fsutil"
-	"youtube-study/internal/procs"
-	"youtube-study/internal/tools"
-	"youtube-study/internal/vtt"
+	"yt-recap/internal/ai"
+	"yt-recap/internal/config"
+	"yt-recap/internal/fsutil"
+	"yt-recap/internal/procs"
+	"yt-recap/internal/tools"
+	"yt-recap/internal/vtt"
 )
 
 // 步驟代號，前端用來更新狀態。

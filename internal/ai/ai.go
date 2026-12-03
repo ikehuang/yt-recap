@@ -20,8 +20,8 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"youtube-study/internal/procs"
-	"youtube-study/internal/tools"
+	"yt-recap/internal/procs"
+	"yt-recap/internal/tools"
 )
 
 // Provider 是一個可設定的 CLI 供應商。使用者可以在設定檔修改 Args。

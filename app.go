@@ -14,11 +14,11 @@ import (
 
 	wruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"youtube-study/internal/ai"
-	"youtube-study/internal/config"
-	"youtube-study/internal/installer"
-	"youtube-study/internal/pipeline"
-	"youtube-study/internal/tools"
+	"yt-recap/internal/ai"
+	"yt-recap/internal/config"
+	"yt-recap/internal/installer"
+	"yt-recap/internal/pipeline"
+	"yt-recap/internal/tools"
 )
 
 // App 是綁定給前端呼叫的物件。公開方法都會出現在 frontend/wailsjs/go/main/App.js。

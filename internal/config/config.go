@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"sync"
 
-	"youtube-study/internal/ai"
-	"youtube-study/internal/tools"
+	"yt-recap/internal/ai"
+	"yt-recap/internal/tools"
 )
 
 // Settings 對應原本存在 localStorage 的偏好設定。

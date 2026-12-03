@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"youtube-study/internal/tools"
+	"yt-recap/internal/tools"
 )
 
 // Template 是摘要版型：決定筆記的段落結構與呈現方式。

@@ -7,9 +7,9 @@ import (
 
 	wruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"youtube-study/internal/config"
-	"youtube-study/internal/installer"
-	"youtube-study/internal/tools"
+	"yt-recap/internal/config"
+	"yt-recap/internal/installer"
+	"yt-recap/internal/tools"
 )
 
 // 安裝一次只跑一個；進度用事件回報：

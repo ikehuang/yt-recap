@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"runtime"
 
-	"youtube-study/internal/download"
+	"yt-recap/internal/download"
 )
 
 // ModelInfo 描述一個 Whisper 模型。

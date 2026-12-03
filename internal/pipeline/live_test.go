@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"youtube-study/internal/config"
+	"yt-recap/internal/config"
 )
 
 // 端到端測試：真的下載、轉錄、呼叫 AI CLI。預設略過：
