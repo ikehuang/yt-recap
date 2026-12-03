@@ -52,7 +52,7 @@ CLI 使用自己的登入狀態，app 不保存金鑰。參數可在「設定 �
 | 供應商 | 預設指令 | 狀態 |
 |---|---|---|
 | Claude | `claude -p --output-format text` | ✅ Mac 實測通過（含端到端） |
-| Gemini | `agy --output-format text -p "<提示詞>"`（Antigravity CLI；Gemini CLI 已停止維護） | ❓ 本機未安裝，參數依官方文件設定，尚未實測 |
+| Gemini | `agy --output-format text -p "<提示詞>"`（Antigravity CLI；Gemini CLI 已停止維護） | ✅ Mac 實測通過（含端到端）, ✅ Win11 實測通過（含端到端） |
 | ChatGPT | `codex exec --skip-git-repo-check --sandbox read-only -` | ❓ 本機未安裝，參數未驗證 |
 
 CLI 在每支影片的空白暫存資料夾（`.work/<id>/ai`）中執行，避免讀到其他檔案。
@@ -111,8 +111,6 @@ app 不做 Google 登入或 API 上傳。安裝 [Google Drive 電腦版](https:/
 - [ ] 偵測 NVIDIA（`nvidia-smi`）改用 cuBLAS 版 whisper；ARM64 Windows 提示
 
 ### 需要在 Win11 實機驗證
-- [ ] `YT-Recap.exe` 能否啟動（需要 WebView2，Win11 內建）
-- [ ] yt-dlp 中文標題（已設定 `--encoding utf-8` + `PYTHONIOENCODING=utf-8`）
 - [ ] npm 安裝的 `codex.cmd` 透過 stdin 傳入提示詞
 - [ ] Antigravity CLI（`agy`）以 `-p` 參數傳入中文長提示詞、`%LOCALAPPDATA%\agy\bin` 路徑
 - [ ] 停止按鈕：`taskkill /T` 能否結束 `.cmd → node.exe` 整串子程序
