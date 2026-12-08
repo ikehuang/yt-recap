@@ -171,7 +171,7 @@ func Run(ctx context.Context, url string, s config.Settings, r Reporter) (*Resul
 
 	// 7. 寫入本機 .md
 	r.Step(StepSave, "running", "")
-	doc := buildDoc(url, info, source, provider.Name, tmpl.Name, summary, transcript, s.IncludeTranscript)
+	doc := buildDoc(url, info, source, provider.Name, tmpl.Name, summary, transcript, s.IncludeTranscript, time.Now())
 	path := uniquePath(filepath.Join(s.OutputDir, fsutil.SafeName(info.Title)+".md"))
 	if err := os.WriteFile(path, []byte(doc), 0o644); err != nil {
 		r.Step(StepSave, "error", err.Error())
@@ -371,13 +371,15 @@ func findAudio(work string) string {
 	return ""
 }
 
-func buildDoc(url string, info videoInfo, source, provider, template, summary, transcript string, withTranscript bool) string {
+func buildDoc(url string, info videoInfo, source, provider, template, summary, transcript string, withTranscript bool, now time.Time) string {
+	body, aiTags := ai.SplitTags(summary)
 	var b strings.Builder
+	b.WriteString(frontMatter(url, info, source, provider, template, now, aiTags))
 	b.WriteString(videoEmbed(info))
 	fmt.Fprintf(&b, "> 來源：%s\n", url)
 	fmt.Fprintf(&b, "> 頻道：%s｜長度：%s｜逐字稿：%s｜摘要：%s｜版型：%s｜整理日期：%s\n\n",
-		info.Channel, fmtDuration(info.Duration), source, provider, template, time.Now().Format("2006-01-02"))
-	b.WriteString(strings.TrimSpace(summary))
+		info.Channel, fmtDuration(info.Duration), source, provider, template, now.Format("2006-01-02"))
+	b.WriteString(strings.TrimSpace(body))
 	b.WriteString("\n")
 	if withTranscript {
 		b.WriteString("\n---\n\n## 完整逐字稿\n\n")
@@ -386,6 +388,34 @@ func buildDoc(url string, info videoInfo, source, provider, template, summary, t
 	}
 	return b.String()
 }
+
+// frontMatter 產生 Obsidian 用的 YAML 屬性。固定標籤 yt-recap 與網站名稱，其餘是 AI 依內容給的主題標籤。
+func frontMatter(url string, info videoInfo, source, provider, template string, now time.Time, aiTags []string) string {
+	site := "youtube"
+	if !info.isYouTube() {
+		site = strings.ToLower(info.Extractor)
+	}
+	tags := ai.NormalizeTags(append([]string{"yt-recap", site}, aiTags...))
+	var b strings.Builder
+	b.WriteString("---\n")
+	fmt.Fprintf(&b, "title: %s\n", yamlStr(info.Title))
+	fmt.Fprintf(&b, "source: %s\n", yamlStr(url))
+	fmt.Fprintf(&b, "channel: %s\n", yamlStr(info.Channel))
+	fmt.Fprintf(&b, "duration: %s\n", yamlStr(fmtDuration(info.Duration)))
+	fmt.Fprintf(&b, "transcript: %s\n", yamlStr(source))
+	fmt.Fprintf(&b, "provider: %s\n", yamlStr(provider))
+	fmt.Fprintf(&b, "template: %s\n", yamlStr(template))
+	fmt.Fprintf(&b, "created: %s\n", now.Format("2006-01-02"))
+	b.WriteString("tags:\n")
+	for _, t := range tags {
+		fmt.Fprintf(&b, "  - %s\n", yamlStr(t))
+	}
+	b.WriteString("---\n\n")
+	return b.String()
+}
+
+// yamlStr 用雙引號包字串；YAML 的雙引號字串接受 Go 的跳脫寫法。
+func yamlStr(s string) string { return strconv.Quote(s) }
 
 // videoEmbed 產生「點封面開影片」的 Markdown：[![標題](封面)](影片網址)。
 // Markdown 不能直接嵌入播放器，所以用 YouTube 預設封面 hqdefault.jpg（每支影片都有）包在連結裡。

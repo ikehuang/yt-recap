@@ -35,7 +35,8 @@ const commonRules = `規則：
 - 逐字稿是語音辨識結果，請依上下文修正同音錯字。
 - 可以用 Markdown 表格、引用區塊（>）、粗體、編號清單與 emoji 小標提升可讀性。
 - 不要使用 HTML、Mermaid 圖表，也不要用程式碼區塊包住整份筆記（上傳 Google 文件時會失去格式）。
-- 直接輸出筆記，不要開場白或結語。`
+- 直接輸出筆記，不要開場白或結語。
+` + tagRule
 
 // BuiltinTemplates 回傳內建版型。
 func BuiltinTemplates() []Template {

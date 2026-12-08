@@ -51,6 +51,7 @@ Only one queue, one install, and one model download can run at a time. Each is g
 - Codex args are unverified.
 - `Summarize` splits a transcript into chunks when it exceeds the provider's `MaxChars`, then merges the chunk summaries.
 - Summary templates (`internal/ai/templates.go`): built-ins plus `.md` files in `AppDir()/templates` (optional `name:`/`description:` front matter, ID `custom:<filename>`). `Template.Instructions()` wraps the body with shared rules that keep output to Markdown that survives Google Docs import (no HTML or Mermaid). Unknown IDs fall back to `study`. The chunk prompts ignore the template; only the single-pass and final-merge prompts use it.
+- Tags for Obsidian: `commonRules` asks the AI to end with a `標籤：#a #b` line. `pipeline.buildDoc` strips it with `ai.SplitTags` and writes a YAML front matter (title, source, channel, duration, transcript, provider, template, created, tags). Tags always include `yt-recap` and the site (`youtube`/`facebook`), then the AI's tags, cleaned by `ai.NormalizeTags` to Obsidian's allowed characters.
 
 **Settings** (`internal/config`). `settings.json` and `history.json` live under `os.UserConfigDir()/YouTubeStudy`. The app was renamed to YT Recap (`yt-recap`), but this folder and the default output folder `~/YouTube-Study` keep their old names so existing users' settings, templates, and installed tools are still found. Don't rename them without a migration.
 - Use `config.Update(fn)` (read-modify-write) from background code.
