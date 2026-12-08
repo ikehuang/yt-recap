@@ -3,11 +3,13 @@ package pipeline
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestBuildDocVideoEmbed(t *testing.T) {
 	info := videoInfo{ID: "dQw4w9WgXcQ", Title: "標題 [官方]", Channel: "頻道", Duration: 60}
-	doc := buildDoc("https://youtu.be/dQw4w9WgXcQ", info, "Whisper", "Claude", "學習筆記", "# 摘要", "", false)
+	doc := buildDoc("https://youtu.be/dQw4w9WgXcQ", info, "Whisper", "Claude", "學習筆記", "# 摘要", "", false, time.Now())
+	_, doc, _ = strings.Cut(doc, "---\n\n") // 略過 front matter
 	want := "[![標題 \\[官方\\]](https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg)](https://www.youtube.com/watch?v=dQw4w9WgXcQ)\n\n> 來源："
 	if !strings.HasPrefix(doc, want) {
 		t.Fatalf("文件開頭不對：\n%s", doc)
@@ -59,5 +61,42 @@ func TestCleanTitleLong(t *testing.T) {
 	got := cleanTitle(long, "")
 	if r := []rune(got); len(r) != 61 || !strings.HasSuffix(got, "…") {
 		t.Fatalf("過長標題應截短到 60 字加刪節號：%q", got)
+	}
+}
+
+func TestBuildDocFrontMatter(t *testing.T) {
+	info := videoInfo{ID: "abc", Title: `說 "AI" 的影片`, Channel: "頻道", Duration: 65}
+	summary := "# 重點\n內容\n\n---\n標籤：#AI #Claude Code #學習方法 #2024 #ai"
+	now := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
+	doc := buildDoc("https://youtu.be/abc", info, "Whisper", "Claude", "學習筆記", summary, "", false, now)
+	want := `---
+title: "說 \"AI\" 的影片"
+source: "https://youtu.be/abc"
+channel: "頻道"
+duration: "1:05"
+transcript: "Whisper"
+provider: "Claude"
+template: "學習筆記"
+created: 2026-12-08
+tags:
+  - "yt-recap"
+  - "youtube"
+  - "AI"
+  - "Claude"
+  - "Code"
+  - "學習方法"
+---
+
+`
+	if !strings.HasPrefix(doc, want) {
+		t.Fatalf("front matter 不對：\n%s", doc)
+	}
+	if strings.Contains(doc, "標籤：") || !strings.HasSuffix(doc, "內容\n") {
+		t.Fatalf("標籤行與分隔線應從內文移除：\n%s", doc)
+	}
+
+	fb := buildDoc("u", videoInfo{Extractor: "Facebook"}, "", "", "", "沒有標籤", "", false, now)
+	if !strings.Contains(fb, "  - \"facebook\"\n---") || !strings.HasSuffix(fb, "沒有標籤\n") {
+		t.Fatalf("Facebook 網站標籤不對：\n%s", fb)
 	}
 }
