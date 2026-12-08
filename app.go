@@ -154,7 +154,7 @@ func (a *App) Start(urls []string) error {
 		}
 	}
 	if len(list) == 0 {
-		return errors.New("請輸入至少一個 YouTube 網址")
+		return errors.New("請輸入至少一個影片網址")
 	}
 	a.mu.Lock()
 	if a.cancel != nil {

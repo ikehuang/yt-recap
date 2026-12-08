@@ -37,6 +37,7 @@ Only one queue, one install, and one model download can run at a time. Each is g
 **Pipeline** (`internal/pipeline`). `Run(ctx, url, settings, Reporter)` executes these steps in order: `info → subtitles → download → convert → transcribe → summarize → save`. The step IDs must match `STEPS` in `main.js`.
 - Work files go to `<OutputDir>/.work/<videoID>/` and are deleted unless `KeepAudio` is set.
 - `transcript.txt` is written before the summary step, so it survives if the AI step fails.
+- Non-YouTube sites (Facebook) also go through yt-dlp. The info step prints `id`, `title`, `duration`, `%(channel,uploader|)s`, `extractor_key`; `parseInfo` takes the last three lines, so titles may span lines. For non-YouTube extractors, `cleanTitle` strips the Facebook "views · reactions |" prefix and " | <page>" suffix and shortens it; the YouTube cover embed is skipped. A sixth print, `%(description)j` (one JSON line, `null` if missing), fills `videoInfo.Description`; for non-YouTube sites it goes to `ai.Meta.Description`, which `Meta.header()` adds to every prompt (capped at 2000 runes) as a spelling reference only. YouTube descriptions are not sent.
 
 **External processes** (`internal/procs` + `internal/tools`).
 - Always run subprocesses through `procs.Run` with `tools.Env()`. It splits output on `\r` as well as `\n`, so whisper and yt-dlp progress lines arrive live.

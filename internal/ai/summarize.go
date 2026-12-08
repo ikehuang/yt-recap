@@ -10,6 +10,25 @@ import (
 type Meta struct {
 	Title   string
 	Channel string
+	// Description 是影片說明或貼文內文（Facebook），只用來核對專有名詞拼法，可留空。
+	Description string
+}
+
+// maxDescription 限制說明文字長度，避免擠壓逐字稿的提示詞空間（Gemini 走命令列參數有上限）。
+const maxDescription = 2000
+
+func (m Meta) header() string {
+	h := fmt.Sprintf("影片標題：%s\n頻道：%s\n", m.Title, m.Channel)
+	d := strings.TrimSpace(m.Description)
+	if d == "" {
+		return h
+	}
+	if r := []rune(d); len(r) > maxDescription {
+		d = string(r[:maxDescription]) + "…"
+	}
+	return h + "\n以下是發布者寫的影片說明，只用來核對人名、專案名稱、網址等專有名詞的正確拼法" +
+		"（逐字稿是語音辨識結果，可能聽錯）；筆記內容仍以逐字稿為主，不要加入說明裡有、影片裡沒講的內容。\n" +
+		"<影片說明>\n" + d + "\n</影片說明>\n"
 }
 
 // Summarize 依版型產生筆記。逐字稿太長時先分段整理，再整合成一份。
@@ -18,7 +37,7 @@ func Summarize(ctx context.Context, p Provider, tmpl Template, meta Meta, transc
 	onChunk func(string), onStatus func(string)) (string, error) {
 
 	notesFormat := tmpl.Instructions()
-	header := fmt.Sprintf("影片標題：%s\n頻道：%s\n", meta.Title, meta.Channel)
+	header := meta.header()
 	maxChars, chunkChars := p.MaxChars, p.ChunkChars
 	if maxChars <= 0 {
 		maxChars = 45000
