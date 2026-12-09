@@ -12,6 +12,7 @@
   },
   "info": {
     "productName": "YT Recap",
+    "productVersion": "0.1.0",
     "companyName": "Ike Huang",
     "copyright": "Copyright © 2026 Ike Huang. MIT License.",
     "comments": "YouTube 影片學習筆記"
