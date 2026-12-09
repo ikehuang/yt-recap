@@ -6,6 +6,12 @@
 
 使用者安裝說明（含功能流程圖）：[docs/install-guide.html](docs/install-guide.html)。
 
+## 使用介紹影片
+
+[![YT Recap 使用介紹](https://img.youtube.com/vi/iezZy5de688/hqdefault.jpg)](https://youtu.be/iezZy5de688)
+
+▶️ 在 YouTube 觀看：<https://youtu.be/iezZy5de688>
+
 > **免責聲明**：本工具僅供個人學習使用。下載與轉錄影片內容時，請遵守 YouTube 服務條款與內容的著作權，
 > 不要散布下載的音訊或逐字稿。本專案與 YouTube／Google 沒有任何關聯。
 
