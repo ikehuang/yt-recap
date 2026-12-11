@@ -1,6 +1,6 @@
-# YT Recap — YouTube 影片學習筆記（Go + Wails）
+# YT Recap — 影片、網頁、PDF 學習筆記（Go + Wails）
 
-貼上 YouTube 或 Facebook 影片網址 → 本機下載與轉錄 → AI CLI 產生繁體中文學習筆記 → 存成本機 `.md`。
+貼上 YouTube／Facebook 影片網址、網頁文章網址，或加入 PDF、本機影音檔 → 本機下載、轉錄或擷取文字 → AI CLI 產生繁體中文學習筆記 → 存成本機 `.md`。
 要同步到 Google Drive，把輸出資料夾設在「Google Drive 電腦版」的雲端硬碟資料夾裡即可，app 本身不連線 Google。
 不需要安裝 Claude 桌面版，可以打包成 macOS `.app` 和 Windows `.exe`。
 
@@ -39,9 +39,11 @@ install.go                 一鍵安裝／更新 yt-dlp 的綁定與事件
 internal/
   procs/                   執行子程序：逐行輸出、取消時結束整個程序樹、Windows 隱藏主控台視窗
   tools/                   尋找 yt-dlp / ffmpeg / whisper-cli / AI CLI；組合 PATH；Whisper 模型下載
-  ai/                      AI CLI 供應商（Claude / Gemini（Antigravity CLI）/ Codex）、長逐字稿分段摘要
-  pipeline/                每支影片的處理流程
-  installer/               一鍵安裝 yt-dlp / ffmpeg / whisper-cli（下載 + SHA-256 驗證 + 解壓；Mac 有 brew 就用 brew）
+  ai/                      AI CLI 供應商（Claude / Gemini（Antigravity CLI）/ Codex）、版型、依來源調整的提示詞、長文分段摘要
+  source/                  判斷輸入是影片、網頁、PDF 還是本機影音檔
+  pipeline/                處理流程：各來源取得文字（影片、影音檔、網頁、PDF）→ 共用的 AI 摘要與存檔
+  web/                     下載網頁、擷取內文轉成 Markdown
+  installer/               一鍵安裝 yt-dlp / ffmpeg / whisper-cli 與選用的 poppler（下載 + SHA-256 驗證 + 解壓；Mac 有 brew 就用 brew）
   download/                共用下載：.part → 校驗 → 改名
   vtt/                     WebVTT 字幕轉純文字
   fsutil/                  跨平台安全檔名
@@ -56,6 +58,37 @@ Facebook 沒有字幕，所以一律用 Whisper 轉錄。Facebook 用貼文內�
 過長時取第一句或截到 60 字。筆記開頭不放封面（Facebook 封面網址會過期），來源行有原始連結。
 貼文內文（最多 2000 字）會一起交給 AI，只用來核對 Whisper 可能聽錯的人名、專案名稱與網址；筆記內容仍以逐字稿為主，附在文末的逐字稿保持原樣。
 私人或社團影片需要登入，目前不支援。
+
+## 網頁文章
+
+一般網頁網址（YouTube、Facebook、Vimeo、Bilibili 以外的網站）會當成文章處理：下載網頁 → 擷取內文 → AI 整理。
+內文用 [go-readability](https://codeberg.org/readeck/go-readability) 擷取，轉成保留標題、清單、表格與連結的 Markdown，
+圖片、選單、頁尾與廣告會被拿掉；Big5 等舊編碼會自動轉成 UTF-8。不需要安裝額外工具。
+
+- 筆記屬性的 `type` 是 `web`，另有 `author`、`site`；固定標籤是 `yt-recap` 和 `web`。
+- **不附原文**：「筆記附上完整逐字稿」只適用影片與影音檔，網頁筆記只留來源連結。
+- 內文少於 200 字，或網頁標示自己是影音頁（`og:type` 為 video/music）時，會改試 yt-dlp（例如 Podcast、其他影片網站）。
+  影音頁 yt-dlp 也無法處理時，退回整理網頁上的文字。
+- **不支援**：需要登入的頁面、付費牆、內容由 JavaScript 載入的網頁。網址指向 PDF 時會改用下面的 PDF 流程。
+
+## PDF
+
+本機 PDF（貼上路徑、「加入檔案…」或拖進視窗）與指向 PDF 的網址都可以處理：讀取檔案資訊 → 擷取文字 → AI 整理。
+
+- 需要 poppler 的 `pdftotext` / `pdfinfo`。「環境檢查」把它列為**選用**工具（沒裝不影響影片功能，「一鍵安裝缺少的工具」也不會裝它），
+  按它旁邊的「安裝」：macOS 用 `brew install poppler`；Windows 下載 [poppler-windows](https://github.com/oschwartz10612/poppler-windows)
+  （約 45 MB，有 SHA-256 校驗），裝到 `bin/poppler/bin`，字元對應資料放在 `bin/poppler/share/poppler`（中文 PDF 需要）。
+- 每頁開頭會加上「【第 N 頁】」，AI 會在重點後面用「（p.N）」標出頁碼，方便回頭查原文。
+- 標題用 PDF 內建的標題；沒有或是「Microsoft Word - xxx.docx」「untitled」這類值時改用檔名（網址則用網址最後一段）。
+- 筆記屬性的 `type` 是 `pdf`，另有 `author`、`pages`；固定標籤是 `yt-recap` 和 `pdf`。**不附原文**。
+- **不支援**：掃描版或純圖片的 PDF（平均每頁少於 50 字會直接說明，不做 OCR）、有開啟密碼的 PDF。網址下載的 PDF 上限 100 MB。
+
+## 本機影音檔
+
+本機的錄音、錄影檔（mp3、m4a、wav、aac、flac、ogg、opus、wma、mp4、mov、m4v、mkv、webm、avi）也能整理成筆記：
+在輸入框貼上檔案路徑，按「加入檔案…」選檔，或直接把檔案拖進視窗。流程是 ffmpeg 轉檔 → Whisper 轉錄 → AI 整理，
+不會修改或刪除原始檔案。筆記屬性的 `type` 是 `media`，固定標籤是 `yt-recap` 和 `media`，標題用檔名。
+Windows「複製為路徑」帶的雙引號和 `file://` 網址都可以直接貼上。
 
 ## AI CLI
 
@@ -83,10 +116,11 @@ CLI 在每支影片的空白暫存資料夾（`.work/<id>/ai`）中執行，避�
 | 教學步驟 | 操作教學：準備事項、編號步驟、常見錯誤、檢查清單 |
 | 問答複習卡 | 問答卡、選擇題與解析 |
 | 演講／訪談重點 | 演講、Podcast、訪談：論點、金句、觀點對照 |
+| 文章重點 | 網頁文章、報告、PDF：核心論點、關鍵資料、作者立場、可以怎麼用 |
 
 **自訂版型**：「設定 → 開啟自訂版型資料夾」（`<設定資料夾>/YouTubeStudy/templates/`），每個 `.md` 檔是一個版型，
 第一次開啟會放一個範例。檔案開頭可加 `name:`、`description:`（用 `---` 包起來），沒有的話以檔名當名稱。
-所有版型都會附上共用規則：只根據逐字稿、修正同音錯字，而且只用 Google 文件也能保留的 Markdown（標題、清單、表格、引用、粗體），
+所有版型都會附上共用規則：只根據逐字稿或內文（影音另外要求修正同音錯字，PDF 要求標出頁碼），而且只用 Google 文件也能保留的 Markdown（標題、清單、表格、引用、粗體），
 不用 HTML 或 Mermaid。App 內的摘要預覽會即時排版，也可以切換成 Markdown 原文或一鍵複製。
 
 ## 一鍵安裝工具
@@ -132,6 +166,8 @@ app 不做 Google 登入或 API 上傳。安裝 [Google Drive 電腦版](https:/
 - [ ] SmartScreen：未簽章的 exe 第一次執行要按「其他資訊 → 仍要執行」
 - [ ] 一鍵安裝實際下載與執行（目前用模擬伺服器測試解壓與校驗、用真實 API 驗證下載網址）：
       whisper zip 內的實際資料夾結構與 DLL、gyan zip 結構、Defender 是否攔截新下載的 exe
+- [ ] poppler-windows：`pdftotext.exe` 能否找到 `bin/poppler/share/poppler` 的中文字元對應資料（zip 結構已用真實檔案在 Mac 上驗證過）
+- [ ] 拖放檔案、「加入檔案…」選檔視窗，以及 Windows「複製為路徑」貼上帶引號的路徑
 
 ### 發佈
 - [x] App 圖示（`build/appicon.png`、`build/windows/icon.ico`）

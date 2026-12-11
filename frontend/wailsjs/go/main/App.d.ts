@@ -11,6 +11,8 @@ export function CancelInstall():Promise<void>;
 
 export function CheckEnv():Promise<main.EnvReport>;
 
+export function ChooseFiles():Promise<Array<string>>;
+
 export function ChooseOutputDir(arg1:string):Promise<string>;
 
 export function DownloadModel(arg1:string):Promise<void>;

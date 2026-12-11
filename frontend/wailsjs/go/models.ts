@@ -183,6 +183,7 @@ export namespace main {
 	    found: boolean;
 	    install: installer.Method;
 	    managed: boolean;
+	    optional: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new ToolStatus(source);
@@ -195,6 +196,7 @@ export namespace main {
 	        this.found = source["found"];
 	        this.install = this.convertValues(source["install"], installer.Method);
 	        this.managed = source["managed"];
+	        this.optional = source["optional"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

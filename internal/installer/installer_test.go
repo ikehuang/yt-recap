@@ -75,7 +75,7 @@ func setup(t *testing.T, osName, arch string) *fakeEnv {
 	binDir = func() string { return fe.bin }
 	goos, goarch = osName, arch
 	findTool = func(name string) string {
-		for _, p := range []string{filepath.Join(fe.bin, name+".exe"), filepath.Join(fe.bin, "whisper", name+".exe"), filepath.Join(fe.bin, name)} {
+		for _, p := range []string{filepath.Join(fe.bin, name+".exe"), filepath.Join(fe.bin, "whisper", name+".exe"), filepath.Join(fe.bin, "poppler", "bin", name+".exe"), filepath.Join(fe.bin, name)} {
 			if _, err := os.Stat(p); err == nil {
 				return p
 			}
@@ -243,5 +243,35 @@ func TestExtractFlattensAndBlocksTraversal(t *testing.T) {
 	}
 	if got := strings.Join(listDir(t, dir), ","); got != "a.zip,out/evil.exe,out/ok.dll" {
 		t.Errorf("files: %s", got)
+	}
+}
+
+func TestPopplerWindows(t *testing.T) {
+	fe := setup(t, "windows", "amd64")
+	z := makeZip(t, map[string]string{
+		"poppler-26.09.0/Library/bin/pdftotext.exe": "pt", "poppler-26.09.0/Library/bin/pdfinfo.exe": "pi",
+		"poppler-26.09.0/Library/bin/poppler.dll": "dll", "poppler-26.09.0/Library/include/poppler.h": "h",
+		"poppler-26.09.0/share/poppler/cMap/Adobe-CNS1/UniCNS-UTF16-H": "cmap",
+		"poppler-26.09.0/share/poppler/../evil.txt":                    "x",
+		"poppler-26.09.0/Library/share/doc/readme":                     "doc",
+	})
+	fe.releases["oschwartz10612/poppler-windows"] = []any{map[string]any{"tag_name": "v26.10.0-0", "draft": true, "assets": []any{}}}
+	fe.addAsset("oschwartz10612/poppler-windows", "v26.09.0-0", "Release-26.09.0-0.zip", z, sha(z))
+	fe.fixURLs()
+
+	p, err := Install(context.Background(), "pdftotext", &logReporter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(fe.bin, "poppler", "bin", "pdftotext.exe"); p != want {
+		t.Errorf("path %q want %q", p, want)
+	}
+	got := strings.Join(listDir(t, fe.bin), ",")
+	want := "poppler/bin/pdfinfo.exe,poppler/bin/pdftotext.exe,poppler/bin/poppler.dll,poppler/share/poppler/cMap/Adobe-CNS1/UniCNS-UTF16-H"
+	if got != want {
+		t.Errorf("files:\n%s\nwant\n%s", got, want)
+	}
+	if m := MethodFor("pdftotext"); m.Kind != "download" || !strings.Contains(m.Detail, "poppler-windows") {
+		t.Errorf("method: %+v", m)
 	}
 }

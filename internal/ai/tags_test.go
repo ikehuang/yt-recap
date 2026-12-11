@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"yt-recap/internal/source"
 )
 
 func TestSplitTags(t *testing.T) {
@@ -26,6 +27,32 @@ func TestSplitTags(t *testing.T) {
 	}
 }
 
+func TestSplitTrailer(t *testing.T) {
+	in := "# A\n內容\n\n---\n**短標題**：「眼藥水怎麼保存」\n相關：[[眼科]] [[舊筆記|別名]]、[[另一篇#小節]]\n\n標籤：#眼科 #Skills"
+	body, tr := SplitTrailer(in)
+	if body != "# A\n內容" {
+		t.Fatalf("body = %q", body)
+	}
+	if tr.ShortTitle != "眼藥水怎麼保存" || !reflect.DeepEqual(tr.Related, []string{"眼科", "舊筆記", "另一篇"}) ||
+		!reflect.DeepEqual(tr.Tags, []string{"眼科", "AI-Skill"}) {
+		t.Fatalf("trailer = %+v", tr)
+	}
+	if b, tr := SplitTrailer("內容\n相關：無\n標籤：#a"); b != "內容" || tr.Related != nil {
+		t.Fatalf("相關：無 → %q %+v", b, tr)
+	}
+	if b, tr := SplitTrailer("內容\n最後一行"); b != "內容\n最後一行" || tr.ShortTitle != "" {
+		t.Fatal("沒有附加行時應原文照回")
+	}
+}
+
+func TestNormalizeTagsSynonyms(t *testing.T) {
+	got := NormalizeTags([]string{"開源", "開源專案", "開源工具", "multi-agent", "Agent-Skills", "AI外掛"})
+	want := []string{"開源工具", "AI-Agent", "AI-Skill", "AI工具"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %q want %q", got, want)
+	}
+}
+
 func TestNormalizeTags(t *testing.T) {
 	got := NormalizeTags([]string{"#Claude Code", "2024", "ai", "AI", "c++", "a/b", "-x-", "", "  "})
 	want := []string{"Claude-Code", "ai", "c", "a/b", "x"}
@@ -35,7 +62,8 @@ func TestNormalizeTags(t *testing.T) {
 }
 
 func TestInstructionsAskForTags(t *testing.T) {
-	if !strings.Contains(FindTemplate("study").Instructions(), "標籤：") {
-		t.Fatal("版型指示應要求輸出標籤行")
+	ins := FindTemplate("study").Instructions(source.Video)
+	if !strings.Contains(ins, "標籤：") || !strings.Contains(ins, "短標題：") {
+		t.Fatal("版型指示應要求輸出短標題與標籤行")
 	}
 }

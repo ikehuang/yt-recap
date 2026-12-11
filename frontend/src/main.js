@@ -5,18 +5,21 @@ import {
   GetSettings, SaveSettings, ResetProviders, CheckEnv, ListModels, DownloadModel, CancelDownload,
   Start, Stop, History, OpenPath, OpenURL, ListTemplates, OpenTemplatesFolder,
   InstallTools, UpdateYtDlp, CancelInstall,
-  ChooseOutputDir,
+  ChooseOutputDir, ChooseFiles,
 } from '../wailsjs/go/main/App';
-import { EventsOn } from '../wailsjs/runtime/runtime';
+import { EventsOn, OnFileDrop } from '../wailsjs/runtime/runtime';
 
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-const STEPS = [
-  ['info', '影片資訊'], ['subtitles', '尋找字幕'], ['download', '下載音訊'],
-  ['convert', '轉檔'], ['transcribe', 'Whisper 轉錄'], ['summarize', 'AI 整理'], ['save', '儲存筆記'],
-];
-const ICONS = { pending: '○', running: '◐', done: '●', skipped: '–', error: '✕' };
+// 步驟名稱；實際要顯示哪些步驟由後端的 steps 事件決定（依來源不同）
+const STEP_LABELS = {
+  info: '影片資訊', read: '讀取檔案', fetch: '下載網頁', extract: '擷取內文', subtitles: '尋找字幕', download: '下載音訊',
+  convert: '轉檔', transcribe: 'Whisper 轉錄', summarize: 'AI 整理', save: '儲存筆記',
+};
+const DEFAULT_STEPS = ['info', 'subtitles', 'download', 'convert', 'transcribe', 'summarize', 'save'];
+// 狀態點的形狀由 CSS 依 data-status 畫出；這裡只提供給螢幕閱讀器的文字
+const STATUS_TEXT = { pending: '等待中', running: '進行中', done: '完成', skipped: '略過', error: '失敗' };
 
 let settings = null;
 let running = false;
@@ -156,15 +159,48 @@ $('#quick-provider').addEventListener('change', async (e) => {
 
 function flash(msg, isErr) {
   const el = $('#save-msg');
+  el.classList.remove('dirty');
   el.textContent = msg;
   el.style.color = isErr ? 'var(--err)' : '';
-  setTimeout(() => { el.textContent = ''; }, 4000);
+  setTimeout(() => { if (!el.classList.contains('dirty')) el.textContent = ''; }, 4000);
+}
+
+// 設定頁有改動但還沒按「儲存」時提示
+$('#tab-settings').addEventListener('input', (e) => {
+  if (e.target.matches('#s-providers, [id^="s-"]')) {
+    const el = $('#save-msg');
+    el.textContent = '有未儲存的變更';
+    el.style.color = '';
+    el.classList.add('dirty');
+  }
+});
+
+// 取代 alert()：畫面下方的短暫提示
+let toastTimer = 0;
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = String(msg);
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 5000);
 }
 
 // ---------- 處理 ----------
+// renderSteps 畫出步驟清單；已經有狀態的步驟保留原狀態（處理中途換來源時用）
+function renderSteps(ids) {
+  const old = new Map([...document.querySelectorAll('#steps li')].map((li) => [li.dataset.step, li]));
+  $('#steps').innerHTML = ids.map((id) => {
+    const prev = old.get(id);
+    const status = prev?.dataset.status || 'pending';
+    const detail = prev?.querySelector('.detail').textContent || '';
+    return `<li data-step="${esc(id)}" data-status="${status}"><span class="icon" role="img" aria-label="${STATUS_TEXT[status]}"></span>`
+      + `<span>${esc(STEP_LABELS[id] || id)}</span><span class="detail">${esc(detail)}</span></li>`;
+  }).join('');
+}
+
 function resetSteps() {
-  $('#steps').innerHTML = STEPS.map(([id, label]) =>
-    `<li data-step="${id}" data-status="pending"><span class="icon">${ICONS.pending}</span><span>${label}</span><span class="detail"></span></li>`).join('');
+  $('#steps').innerHTML = '';
+  renderSteps(DEFAULT_STEPS);
   setProgress(0, '');
   summaryText = '';
   $('#summary').innerHTML = '';
@@ -175,8 +211,8 @@ function resetSteps() {
 
 function setProgress(pct, label) {
   const bar = $('#bar');
-  if (pct < 0) { bar.classList.add('indeterminate'); bar.style.width = ''; }
-  else { bar.classList.remove('indeterminate'); bar.style.width = Math.min(100, pct) + '%'; }
+  if (pct < 0) { bar.classList.add('indeterminate'); bar.style.transform = ''; }
+  else { bar.classList.remove('indeterminate'); bar.style.transform = `scaleX(${Math.max(0, Math.min(100, pct)) / 100})`; }
   $('#progress-label').textContent = label ? (pct >= 0 ? `${label} ${pct.toFixed(0)}%` : label) : '';
 }
 
@@ -185,6 +221,7 @@ function setRunning(on) {
   $('#btn-start').disabled = on;
   $('#btn-stop').disabled = !on;
   $('#urls').disabled = on;
+  $('#btn-add-files').disabled = on;
 }
 
 $('#btn-start').addEventListener('click', async () => {
@@ -195,10 +232,33 @@ $('#btn-start').addEventListener('click', async () => {
     await Start(urls);
   } catch (e) {
     setRunning(false);
-    alert(e.message || e);
+    toast(e.message || e);
   }
 });
 $('#btn-stop').addEventListener('click', () => Stop());
+
+// 把檔案路徑加到輸入框（略過已經在清單裡的）
+function addPaths(paths) {
+  const box = $('#urls');
+  const lines = box.value.split('\n').map((s) => s.trim()).filter(Boolean);
+  for (const p of paths) if (!lines.includes(p)) lines.push(p);
+  box.value = lines.join('\n');
+}
+
+$('#btn-add-files').addEventListener('click', async () => {
+  try {
+    const paths = await ChooseFiles();
+    if (paths?.length) addPaths(paths);
+  } catch (err) { toast(err.message || err); }
+});
+
+OnFileDrop((_x, _y, paths) => {
+  if (running) { toast('處理中，請等目前的清單完成再加入檔案'); return; }
+  if (paths?.length) {
+    addPaths(paths);
+    document.querySelector('[data-tab="run"]')?.click();
+  }
+}, false);
 
 EventsOn('job-start', ({ index, total, url }) => {
   $('#job-card').hidden = false;
@@ -207,13 +267,15 @@ EventsOn('job-start', ({ index, total, url }) => {
   resetSteps();
 });
 
+EventsOn('steps', ({ steps }) => renderSteps(steps || []));
+
 EventsOn('step', ({ step, status, detail }) => {
   const li = $(`#steps li[data-step="${step}"]`);
   if (!li) return;
   li.dataset.status = status;
-  li.querySelector('.icon').textContent = ICONS[status] || '○';
+  li.querySelector('.icon').setAttribute('aria-label', STATUS_TEXT[status] || STATUS_TEXT.pending);
   li.querySelector('.detail').textContent = detail || '';
-  if (step === 'info' && status === 'done' && detail) $('#job-title').textContent = detail.split('｜')[0];
+  if (['info', 'read', 'extract'].includes(step) && status === 'done' && detail) $('#job-title').textContent = detail.split('｜')[0];
 });
 
 EventsOn('progress', ({ pct, label }) => setProgress(pct, label));
@@ -271,7 +333,7 @@ EventsOn('job-done', ({ result }) => {
   const box = $('#job-result');
   box.hidden = false;
   box.className = 'result';
-  let html = `✓ 已儲存：<code>${esc(result.path)}</code> <button class="small" data-open="${esc(result.path)}">開啟</button>`;
+  let html = `已儲存：<code>${esc(result.path)}</code> <button class="small" data-open="${esc(result.path)}">開啟</button>`;
   box.innerHTML = html;
 });
 
@@ -280,7 +342,7 @@ EventsOn('job-error', ({ error }) => {
   const box = $('#job-result');
   box.hidden = false;
   box.className = 'result error';
-  box.textContent = '✕ ' + error;
+  box.textContent = error;
   setProgress(0, '');
 });
 
@@ -288,7 +350,7 @@ EventsOn('queue-done', () => setRunning(false));
 
 document.addEventListener('click', (e) => {
   const p = e.target?.dataset?.open;
-  if (p) OpenPath(p).catch((err) => alert(err.message || err));
+  if (p) OpenPath(p).catch((err) => toast(err.message || err));
   const u = e.target?.dataset?.url;
   if (u) OpenURL(u);
 });
@@ -311,23 +373,27 @@ async function refreshEnv() {
     } else {
       action = `<button class="small" data-install="${esc(t.name)}">安裝</button> <span class="muted small">${esc(t.install.detail)}</span>`;
     }
+    // 選用工具（pdftotext）沒裝不算缺少，只在處理 PDF 時需要
+    const state = t.found ? ['ok', '已安裝'] : t.optional ? ['off', '選用（處理 PDF 需要）'] : ['bad', '缺少'];
     return `<tr><td class="name">${esc(t.name)}</td>
-      <td class="state ${t.found ? 'ok' : 'bad'}" data-tool-state="${esc(t.name)}">${t.found ? '已安裝' : '缺少'}</td>
+      <td class="state ${state[0]}" data-tool-state="${esc(t.name)}">${state[1]}</td>
       <td>${action}</td></tr>`;
   }).join('');
-  const installable = env.tools.filter((t) => !t.found && t.install.kind !== 'manual');
+  const installable = env.tools.filter((t) => !t.found && !t.optional && t.install.kind !== 'manual');
   $('#btn-install-all').hidden = installable.length === 0 || installing;
   setInstallButtons();
 
+  const anyModel = env.models.some((m) => m.installed);
   $('#env-models').innerHTML = env.models.map((m) => `<tr>
     <td class="name">${esc(m.name)}</td>
-    <td class="state ${m.installed ? 'ok' : 'bad'}">${m.installed ? '已下載' : '未下載'}</td>
+    <td class="state ${m.installed ? 'ok' : anyModel ? 'off' : 'bad'}">${m.installed ? '已下載' : '未下載'}</td>
     <td>${m.installed ? `<code>${esc(m.path)}</code>`
       : `<button class="small" data-model="${esc(m.name)}">下載（${esc(m.sizeHint)}）</button>`}</td></tr>`).join('');
 
+  const anyAI = env.providers.some((p) => p.available);
   $('#env-ai').innerHTML = env.providers.map((p) => `<tr>
     <td class="name">${esc(p.name)}</td>
-    <td class="state ${p.available ? 'ok' : 'bad'}">${p.available ? '已安裝' : '缺少'}</td>
+    <td class="state ${p.available ? 'ok' : anyAI ? 'off' : 'bad'}">${p.available ? '已安裝' : anyAI ? '未安裝' : '缺少'}</td>
     <td>${p.available ? `<code>${esc(p.path)}</code>` : esc(p.installTip)}</td></tr>`).join('');
 }
 
@@ -342,7 +408,7 @@ document.addEventListener('click', async (e) => {
     $('#model-progress').innerHTML = `下載 ${esc(name)}… <button class="small" id="btn-cancel-dl">取消</button>`;
     $('#btn-cancel-dl').onclick = () => CancelDownload();
   } catch (err) {
-    alert(err.message || err);
+    toast(err.message || err);
   }
 });
 
@@ -428,7 +494,7 @@ async function refreshHistory() {
     <div class="spacer"><div>${esc(h.title)}</div>
       <div class="meta">${esc(h.date)}｜${esc(h.source)}｜${esc(h.provider)}</div></div>
     <button class="small" data-open="${esc(h.path)}">開啟</button></li>`).join('')
-    : '<li class="muted">還沒有紀錄</li>';
+    : '<li class="empty">還沒有紀錄。在「處理」貼上網址開始後，完成的筆記會列在這裡。</li>';
 }
 
 // ---------- 輸出資料夾 ----------

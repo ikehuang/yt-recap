@@ -13,7 +13,7 @@ import (
 // 端到端測試：真的下載、轉錄、呼叫 AI CLI。預設略過：
 //
 //	YTS_LIVE=1 go test ./internal/pipeline -run TestLive -v
-//	YTS_LIVE=1 YTS_PROVIDER=gemini YTS_URL=https://... go test ./internal/pipeline -run TestLive -v
+//	YTS_LIVE=1 YTS_PROVIDER=gemini YTS_TEMPLATE=article YTS_URL=https://... go test ./internal/pipeline -run TestLive -v
 func TestLive(t *testing.T) {
 	if os.Getenv("YTS_LIVE") == "" {
 		t.Skip("set YTS_LIVE=1 to run the real pipeline")
@@ -28,6 +28,9 @@ func TestLive(t *testing.T) {
 	s.UseSubtitles = false // 強制走 Whisper
 	if p := os.Getenv("YTS_PROVIDER"); p != "" {
 		s.Provider = p
+	}
+	if tp := os.Getenv("YTS_TEMPLATE"); tp != "" {
+		s.Template = tp
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
@@ -49,3 +52,4 @@ func (r testReporter) Step(step, status, detail string) { r.t.Logf("[%s] %s %s",
 func (r testReporter) Progress(float64, string)         {}
 func (r testReporter) Log(line string)                  { r.t.Log(line) }
 func (r testReporter) SummaryChunk(string)              {}
+func (r testReporter) Steps([]string)                   {}

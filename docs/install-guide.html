@@ -132,7 +132,7 @@ footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line)
 <header>
   <div class="eyebrow">安裝說明 · macOS / Windows 11</div>
   <h1>YT Recap</h1>
-  <p class="lede">貼上 YouTube 網址，app 會在你的電腦上下載與轉錄，交給你選的 AI 整理成繁體中文學習筆記，存成 Markdown，也可以讓 Google Drive 電腦版自動同步到雲端硬碟。</p>
+  <p class="lede">貼上 YouTube 網址、網頁文章網址，或加入 PDF、錄音錄影檔，app 會在你的電腦上下載、轉錄或擷取文字，交給你選的 AI 整理成繁體中文學習筆記，存成 Markdown，也可以讓 Google Drive 電腦版自動同步到雲端硬碟。</p>
   <div class="meta">
     <span class="chip">Go + Wails 桌面 app</span>
     <span class="chip">不需安裝 Claude 桌面版</span>
@@ -143,7 +143,7 @@ footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line)
 <section aria-labelledby="what">
   <div>
     <h2 id="what">程式做什麼</h2>
-    <p class="sub">每支影片依序經過下面的步驟。有人工字幕的影片會跳過整段 Whisper 轉錄，幾秒就能進入整理。</p>
+    <p class="sub">每支影片依序經過下面的步驟。有人工字幕的影片會跳過整段 Whisper 轉錄，幾秒就能進入整理。其他來源取得文字的方式不同，後面的 AI 整理與存檔都一樣：網頁文章擷取內文，PDF 用 poppler 擷取文字，本機錄音錄影檔直接轉成 16 kHz 再用 Whisper 轉錄。</p>
   </div>
 
   <figure>
@@ -281,6 +281,8 @@ footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line)
     <div class="feature"><h3>三家 AI 可切換</h3><p>Claude Code、Antigravity CLI（Gemini）、Codex CLI。逐字稿太長時自動分段整理再合併。</p></div>
     <div class="feature"><h3>一鍵安裝工具</h3><p>缺少的 yt-dlp、ffmpeg、whisper 可在 app 內安裝，每個下載都驗證 SHA-256。</p></div>
     <div class="feature"><h3>固定的筆記格式</h3><p>一句話重點、重點摘要、詳細筆記、關鍵名詞、應用做法、延伸問題，可附完整逐字稿。</p></div>
+    <div class="feature"><h3>不只影片</h3><p>網頁文章會擷取內文；PDF 會擷取文字並在重點後標出頁碼；本機的 mp3、mp4 等錄音錄影檔直接轉錄。檔案可以拖進視窗。</p></div>
+    <div class="feature"><h3>文章重點版型</h3><p>給網頁、報告與 PDF 用：核心論點、關鍵資料、作者立場、可以怎麼用。網頁與 PDF 的筆記不附原文。</p></div>
   </div>
 </section>
 
@@ -343,6 +345,11 @@ cd yt-recap</pre><button type="button" data-copy>複製</button></div>
     </div></li>
 
     <li><div class="step-body">
+      <h3>安裝 poppler（處理 PDF 用）<span class="opt-tag">選用</span></h3>
+      <p>只有要整理 PDF 時才需要。到「環境檢查」，在 <code>pdftotext</code> 旁按「安裝」：macOS 用 Homebrew 安裝 poppler，Windows 從 GitHub 下載 poppler-windows（約 45 MB，有 SHA-256 校驗）。</p>
+    </div></li>
+
+    <li><div class="step-body">
       <h3>下載 Whisper 模型</h3>
       <p>在「環境檢查」的 Whisper 模型區按「下載」。有人工字幕的影片用不到模型，但大部分影片需要。</p>
       <div class="table-wrap">
@@ -386,7 +393,7 @@ cd yt-recap</pre><button type="button" data-copy>複製</button></div>
 
     <li><div class="step-body">
       <h3>開始使用</h3>
-      <p>在「處理」分頁貼上 YouTube 網址（一行一個），選擇 AI，按「開始」。完成後可以直接開啟筆記；「歷史紀錄」保留最近 20 筆。</p>
+      <p>在「處理」分頁貼上網址或檔案路徑（一行一個），也可以按「加入檔案…」或把影音檔、PDF 拖進視窗。選擇 AI 和版型（網頁、PDF 建議用「文章重點」），按「開始」。完成後可以直接開啟筆記；「歷史紀錄」保留最近 20 筆。</p>
     </div></li>
   </ol>
 </section>
@@ -399,9 +406,12 @@ cd yt-recap</pre><button type="button" data-copy>複製</button></div>
       <tbody>
         <tr><td>「讀取影片資訊」失敗</td><td>YouTube 常改版。到「環境檢查」按 yt-dlp 旁的「更新」後再試。</td></tr>
         <tr><td>AI「尚未登入」</td><td>在終端機執行一次該 CLI（<code>claude</code>、<code>agy</code> 或 <code>codex</code>）完成登入。</td></tr>
-        <tr><td>AI 整理失敗</td><td>逐字稿已經保存在 <code>~/YouTube-Study/.work/&lt;影片 ID&gt;/transcript.txt</code>，不會遺失。</td></tr>
+        <tr><td>AI 整理失敗</td><td>逐字稿或內文已經保存在 <code>~/YouTube-Study/.work/&lt;ID&gt;/transcript.txt</code>，不會遺失。</td></tr>
         <tr><td>Drive 上看不到筆記</td><td>確認 Google Drive 電腦版已登入並在同步中，且「設定 → 輸出資料夾」選在雲端硬碟裡。</td></tr>
         <tr><td>轉錄太慢</td><td>在「設定」把 Whisper 模型改成 <code>small</code>，或優先選有字幕的影片。</td></tr>
+        <tr><td>網頁「抓不到網頁內文」</td><td>需要登入、有付費牆，或內容由 JavaScript 載入的網頁抓不到。可以把網頁另存成 PDF 再處理。</td></tr>
+        <tr><td>PDF「幾乎沒有文字」</td><td>掃描版或純圖片的 PDF 沒有文字可擷取，目前不支援文字辨識（OCR）。</td></tr>
+        <tr><td>找不到 pdftotext</td><td>到「環境檢查」安裝選用工具 <code>pdftotext</code>（poppler）。</td></tr>
         <tr><td>處理到一半中斷</td><td>關閉 app 視窗會停止所有處理，長影片轉錄期間請保持 app 開啟。</td></tr>
       </tbody>
     </table>

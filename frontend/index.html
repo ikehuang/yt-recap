@@ -20,8 +20,10 @@
   <!-- 處理 -->
   <section id="tab-run" class="tab active">
     <div class="card">
-      <label for="urls">影片網址（YouTube、Facebook，一行一個）</label>
-      <textarea id="urls" rows="3" placeholder="https://www.youtube.com/watch?v=..."></textarea>
+      <div class="field">
+        <label for="urls">網址或本機檔案（YouTube、Facebook、網頁文章、PDF、mp3、mp4…，一行一個）</label>
+        <textarea id="urls" rows="3" placeholder="https://www.youtube.com/watch?v=...&#10;https://（網頁文章）&#10;也可以把影音檔或 PDF 拖進視窗"></textarea>
+      </div>
       <div class="row">
         <label class="inline">AI
           <select id="quick-provider"></select>
@@ -29,17 +31,18 @@
         <label class="inline">版型
           <select id="quick-template"></select>
         </label>
+        <button id="btn-add-files">加入檔案…</button>
         <span class="spacer"></span>
-        <button id="btn-stop" class="secondary" disabled>停止</button>
+        <button id="btn-stop" disabled>停止</button>
         <button id="btn-start" class="primary">開始</button>
       </div>
     </div>
 
     <div class="card" id="job-card" hidden>
-      <div class="row">
-        <strong id="job-title">—</strong>
+      <div class="card-head">
+        <span id="job-title" class="job-title">—</span>
         <span class="spacer"></span>
-        <span id="job-count" class="muted"></span>
+        <span id="job-count" class="muted small"></span>
       </div>
       <ol id="steps" class="steps"></ol>
       <div class="progress"><div id="bar"></div></div>
@@ -48,11 +51,11 @@
     </div>
 
     <div class="card" id="summary-card" hidden>
-      <div class="row">
-        <h2 style="margin:0">摘要預覽</h2>
+      <div class="card-head">
+        <h3>摘要預覽</h3>
         <span class="spacer"></span>
-        <button id="btn-summary-raw" class="secondary small">顯示 Markdown 原文</button>
-        <button id="btn-summary-copy" class="secondary small">複製 Markdown</button>
+        <button id="btn-summary-raw" class="small">顯示 Markdown 原文</button>
+        <button id="btn-summary-copy" class="small">複製 Markdown</button>
       </div>
       <div id="summary" class="summary md"></div>
       <pre id="summary-raw" class="summary raw" hidden></pre>
@@ -66,67 +69,109 @@
 
   <!-- 環境檢查 -->
   <section id="tab-env" class="tab">
-    <div class="row"><h2>環境檢查</h2><span class="spacer"></span><button id="btn-recheck" class="secondary">重新檢查</button></div>
-    <div id="env-sys" class="muted small"></div>
+    <div class="page-head">
+      <div class="spacer"><h2>環境檢查</h2><div id="env-sys" class="sub"></div></div>
+      <button id="btn-recheck">重新檢查</button>
+    </div>
     <div class="card">
-      <div class="row"><h3 style="margin:0">工具</h3><span class="spacer"></span>
+      <div class="card-head"><h3>工具</h3><span class="spacer"></span>
         <button id="btn-install-all" class="primary small" hidden>一鍵安裝缺少的工具</button>
-        <button id="btn-install-cancel" class="secondary small" hidden>取消</button>
+        <button id="btn-install-cancel" class="small" hidden>取消</button>
       </div>
-      <table id="env-tools" style="margin-top:8px"></table>
+      <table id="env-tools"></table>
       <div id="install-status" class="small"></div>
       <details id="install-log-box" hidden><summary class="small muted">安裝紀錄</summary><pre id="install-log" class="log"></pre></details>
-      <p class="muted small">工具會安裝到 app 自己的資料夾，不需要系統管理員權限；下載的檔案都會驗證 SHA-256。</p>
+      <p class="muted small note">工具會安裝到 app 自己的資料夾，不需要系統管理員權限；下載的檔案都會驗證 SHA-256。</p>
     </div>
-    <div class="card"><h3>Whisper 模型</h3><table id="env-models"></table><div id="model-progress" class="muted small"></div></div>
-    <div class="card"><h3>AI（本機 CLI）</h3><table id="env-ai"></table>
-      <p class="muted small">提示詞會從 stdin 傳給 CLI，使用各 CLI 自己的登入狀態，本 app 不保存任何金鑰。第一次使用前請在終端機執行一次該 CLI 完成登入。</p>
+    <div class="card">
+      <div class="card-head"><h3>Whisper 模型</h3></div>
+      <table id="env-models"></table>
+      <div id="model-progress" class="muted small"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>AI（本機 CLI）</h3></div>
+      <table id="env-ai"></table>
+      <p class="muted small note">只要裝好並登入其中一個就能使用。提示詞會從 stdin 傳給 CLI，使用各 CLI 自己的登入狀態，本 app 不保存任何金鑰。第一次使用前請在終端機執行一次該 CLI 完成登入。</p>
     </div>
   </section>
 
   <!-- 設定 -->
   <section id="tab-settings" class="tab">
-    <h2>設定</h2>
-    <div class="card form">
-      <label>輸出資料夾
-        <div class="row dir-row"><input id="s-outputDir" type="text"/><button id="btn-choose-dir" class="secondary small">選擇…</button></div>
-      </label>
-      <div class="muted small">想同步到 Google Drive：安裝「Google Drive 電腦版」，再把輸出資料夾選在它的雲端硬碟資料夾裡，筆記會自動上傳。</div>
-      <label>語言
+    <div class="page-head"><h2>設定</h2></div>
+
+    <div class="card">
+      <div class="card-head"><h3>輸出</h3></div>
+      <div class="field">
+        <label for="s-outputDir">輸出資料夾</label>
+        <div class="dir-row"><input id="s-outputDir" type="text"/><button id="btn-choose-dir">選擇…</button></div>
+        <div class="hint">想同步到 Google Drive：安裝「Google Drive 電腦版」，再把輸出資料夾選在它的雲端硬碟資料夾裡，筆記會自動上傳。</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>轉錄</h3></div>
+      <div class="field">
+        <label for="s-language">語言</label>
         <select id="s-language">
           <option value="zh">中文</option><option value="en">英文</option>
           <option value="ja">日文</option><option value="auto">自動偵測</option>
         </select>
-      </label>
-      <label>Whisper 模型 <select id="s-whisperModel"></select></label>
-      <div class="muted small">未下載的模型無法選取，可到「環境檢查」頁下載。</div>
-      <label>AI 供應商 <select id="s-provider"></select></label>
-      <label>摘要版型 <select id="s-template"></select></label>
-      <div id="template-desc" class="muted small template-desc"></div>
-      <div class="row template-actions">
-        <button id="btn-open-templates" class="secondary small">開啟自訂版型資料夾</button>
-        <button id="btn-reload-templates" class="secondary small">重新載入版型</button>
       </div>
-      <p class="muted small">自訂版型：在資料夾裡放 .md 檔，寫下你要的段落結構。檔案開頭可以加 <code>name:</code> 與 <code>description:</code>（參考資料夾裡的範例）。</p>
-      <label class="check"><input id="s-useSubtitles" type="checkbox"/> 優先使用影片網站的人工字幕（YouTube）</label>
-      <label class="check"><input id="s-includeTranscript" type="checkbox"/> 筆記附上完整逐字稿</label>
-      <label class="check"><input id="s-keepAudio" type="checkbox"/> 保留音訊與暫存檔</label>
+      <div class="field">
+        <label for="s-whisperModel">Whisper 模型</label>
+        <select id="s-whisperModel"></select>
+        <div class="hint">未下載的模型無法選取，可到「環境檢查」頁下載。</div>
+      </div>
+      <div class="checks">
+        <label class="check"><input id="s-useSubtitles" type="checkbox"/> 優先使用影片網站的人工字幕（YouTube）</label>
+        <label class="check"><input id="s-keepAudio" type="checkbox"/> 保留音訊與暫存檔</label>
+      </div>
     </div>
+
+    <div class="card">
+      <div class="card-head"><h3>AI 整理</h3></div>
+      <div class="field">
+        <label for="s-provider">AI 供應商</label>
+        <select id="s-provider"></select>
+      </div>
+      <div class="field">
+        <label for="s-template">摘要版型</label>
+        <select id="s-template"></select>
+        <div id="template-desc" class="hint"></div>
+      </div>
+      <div class="field">
+        <div class="row">
+          <button id="btn-open-templates" class="small">開啟自訂版型資料夾</button>
+          <button id="btn-reload-templates" class="small">重新載入版型</button>
+        </div>
+        <div class="hint">自訂版型：在資料夾裡放 .md 檔，寫下你要的段落結構。檔案開頭可以加 <code>name:</code> 與 <code>description:</code>（參考資料夾裡的範例）。</div>
+      </div>
+      <div class="checks">
+        <label class="check"><input id="s-includeTranscript" type="checkbox"/> 筆記附上完整逐字稿（只適用影片與影音檔，網頁與 PDF 不附原文）</label>
+      </div>
+    </div>
+
     <details class="card">
       <summary>進階：AI CLI 參數（JSON）</summary>
-      <p class="muted small">可以修改指令、參數或分段門檻。例如在 Claude 的 args 加上 <code>"--model", "sonnet"</code>。</p>
-      <textarea id="s-providers" rows="14" class="mono"></textarea>
-      <div class="row"><span class="spacer"></span><button id="btn-reset-providers" class="secondary">還原預設</button></div>
+      <div class="field">
+        <div class="hint">可以修改指令、參數或分段門檻。例如在 Claude 的 args 加上 <code>"--model", "sonnet"</code>。</div>
+        <textarea id="s-providers" rows="14" class="mono"></textarea>
+      </div>
+      <div class="row"><span class="spacer"></span><button id="btn-reset-providers">還原預設</button></div>
     </details>
-    <div class="row"><span id="save-msg" class="muted small"></span><span class="spacer"></span><button id="btn-save" class="primary">儲存</button></div>
+
+    <div class="save-bar"><span id="save-msg" class="muted small"></span><span class="spacer"></span><button id="btn-save" class="primary">儲存</button></div>
   </section>
 
   <!-- 歷史 -->
   <section id="tab-history" class="tab">
-    <h2>歷史紀錄</h2>
-    <ul id="history" class="history"></ul>
+    <div class="page-head"><h2>歷史紀錄</h2></div>
+    <div class="card history-card">
+      <ul id="history" class="history"></ul>
+    </div>
   </section>
 </main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="./src/main.js" type="module"></script>
 </body>
 </html>

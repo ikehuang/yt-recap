@@ -27,6 +27,8 @@ func main() {
 		},
 		BackgroundColour: &options.RGBA{R: 250, G: 249, B: 246, A: 1},
 		OnStartup:        app.startup,
+		// 把影音檔拖進視窗就加入清單；關掉 WebView 自己的拖放，避免檔案在視窗裡被直接開啟
+		DragAndDrop: &options.DragAndDrop{EnableFileDrop: true, DisableWebViewDrop: true},
 		Bind: []interface{}{
 			app,
 		},

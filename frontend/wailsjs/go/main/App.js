@@ -14,6 +14,10 @@ export function CheckEnv() {
   return window['go']['main']['App']['CheckEnv']();
 }
 
+export function ChooseFiles() {
+  return window['go']['main']['App']['ChooseFiles']();
+}
+
 export function ChooseOutputDir(arg1) {
   return window['go']['main']['App']['ChooseOutputDir'](arg1);
 }
