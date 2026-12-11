@@ -1,6 +1,6 @@
-# YT Recap — YouTube 影片學習筆記（Go + Wails）
+# YT Recap — 影片、網頁、PDF 學習筆記（Go + Wails）
 
-貼上 YouTube 或 Facebook 影片網址（或網頁文章、PDF、本機影音檔）→ 本機下載與轉錄 → AI CLI 產生繁體中文學習筆記 → 存成本機 `.md`。
+貼上 YouTube／Facebook 影片網址、網頁文章網址，或加入 PDF、本機影音檔 → 本機下載、轉錄或擷取文字 → AI CLI 產生繁體中文學習筆記 → 存成本機 `.md`。
 要同步到 Google Drive，把輸出資料夾設在「Google Drive 電腦版」的雲端硬碟資料夾裡即可，app 本身不連線 Google。
 不需要安裝 Claude 桌面版，可以打包成 macOS `.app` 和 Windows `.exe`。
 
@@ -39,9 +39,11 @@ install.go                 一鍵安裝／更新 yt-dlp 的綁定與事件
 internal/
   procs/                   執行子程序：逐行輸出、取消時結束整個程序樹、Windows 隱藏主控台視窗
   tools/                   尋找 yt-dlp / ffmpeg / whisper-cli / AI CLI；組合 PATH；Whisper 模型下載
-  ai/                      AI CLI 供應商（Claude / Gemini（Antigravity CLI）/ Codex）、長逐字稿分段摘要
-  pipeline/                每支影片的處理流程
-  installer/               一鍵安裝 yt-dlp / ffmpeg / whisper-cli（下載 + SHA-256 驗證 + 解壓；Mac 有 brew 就用 brew）
+  ai/                      AI CLI 供應商（Claude / Gemini（Antigravity CLI）/ Codex）、版型、依來源調整的提示詞、長文分段摘要
+  source/                  判斷輸入是影片、網頁、PDF 還是本機影音檔
+  pipeline/                處理流程：各來源取得文字（影片、影音檔、網頁、PDF）→ 共用的 AI 摘要與存檔
+  web/                     下載網頁、擷取內文轉成 Markdown
+  installer/               一鍵安裝 yt-dlp / ffmpeg / whisper-cli 與選用的 poppler（下載 + SHA-256 驗證 + 解壓；Mac 有 brew 就用 brew）
   download/                共用下載：.part → 校驗 → 改名
   vtt/                     WebVTT 字幕轉純文字
   fsutil/                  跨平台安全檔名
@@ -114,10 +116,11 @@ CLI 在每支影片的空白暫存資料夾（`.work/<id>/ai`）中執行，避�
 | 教學步驟 | 操作教學：準備事項、編號步驟、常見錯誤、檢查清單 |
 | 問答複習卡 | 問答卡、選擇題與解析 |
 | 演講／訪談重點 | 演講、Podcast、訪談：論點、金句、觀點對照 |
+| 文章重點 | 網頁文章、報告、PDF：核心論點、關鍵資料、作者立場、可以怎麼用 |
 
 **自訂版型**：「設定 → 開啟自訂版型資料夾」（`<設定資料夾>/YouTubeStudy/templates/`），每個 `.md` 檔是一個版型，
 第一次開啟會放一個範例。檔案開頭可加 `name:`、`description:`（用 `---` 包起來），沒有的話以檔名當名稱。
-所有版型都會附上共用規則：只根據逐字稿、修正同音錯字，而且只用 Google 文件也能保留的 Markdown（標題、清單、表格、引用、粗體），
+所有版型都會附上共用規則：只根據逐字稿或內文（影音另外要求修正同音錯字，PDF 要求標出頁碼），而且只用 Google 文件也能保留的 Markdown（標題、清單、表格、引用、粗體），
 不用 HTML 或 Mermaid。App 內的摘要預覽會即時排版，也可以切換成 Markdown 原文或一鍵複製。
 
 ## 一鍵安裝工具
@@ -163,6 +166,8 @@ app 不做 Google 登入或 API 上傳。安裝 [Google Drive 電腦版](https:/
 - [ ] SmartScreen：未簽章的 exe 第一次執行要按「其他資訊 → 仍要執行」
 - [ ] 一鍵安裝實際下載與執行（目前用模擬伺服器測試解壓與校驗、用真實 API 驗證下載網址）：
       whisper zip 內的實際資料夾結構與 DLL、gyan zip 結構、Defender 是否攔截新下載的 exe
+- [ ] poppler-windows：`pdftotext.exe` 能否找到 `bin/poppler/share/poppler` 的中文字元對應資料（zip 結構已用真實檔案在 Mac 上驗證過）
+- [ ] 拖放檔案、「加入檔案…」選檔視窗，以及 Windows「複製為路徑」貼上帶引號的路徑
 
 ### 發佈
 - [x] App 圖示（`build/appicon.png`、`build/windows/icon.ico`）
