@@ -33,6 +33,7 @@ const (
 	StepTranscribe = "transcribe"
 	StepSummarize  = "summarize"
 	StepSave       = "save"
+	StepRead       = "read" // 本機檔案：讀取檔案資訊
 )
 
 // Reporter 把進度送到介面。
@@ -85,6 +86,8 @@ type Content struct {
 // StepsFor 回傳某種來源會經過的步驟，前端依此畫出步驟清單。
 func StepsFor(k source.Kind) []string {
 	switch k {
+	case source.Media:
+		return []string{StepRead, StepConvert, StepTranscribe, StepSummarize, StepSave}
 	default:
 		return []string{StepInfo, StepSubtitles, StepDownload, StepConvert, StepTranscribe, StepSummarize, StepSave}
 	}
@@ -96,7 +99,12 @@ func Run(ctx context.Context, input string, s config.Settings, r Reporter) (*Res
 	if !ok {
 		return nil, fmt.Errorf("未知的 AI 供應商：%s", s.Provider)
 	}
+	input = source.Clean(input)
 	kind := source.Detect(input)
+	if kind == source.Unsupported {
+		r.Steps([]string{}) // 沒有要跑的步驟，畫面只顯示錯誤
+		return nil, fmt.Errorf("不支援這種檔案：%s\n（目前支援的本機檔案：%s）", filepath.Base(input), strings.Join(source.MediaExts, " "))
+	}
 	r.Steps(StepsFor(kind))
 	env := tools.Env()
 	run := func(bin string, args []string, onLine func(string, string)) (procs.Result, error) {
@@ -107,6 +115,8 @@ func Run(ctx context.Context, input string, s config.Settings, r Reporter) (*Res
 	var c Content
 	var err error
 	switch kind {
+	case source.Media:
+		c, err = acquireMedia(ctx, input, s, r, run)
 	default:
 		c, err = acquireVideo(ctx, input, s, r, run)
 	}
@@ -257,21 +267,14 @@ var (
 func transcribe(ytdlp string, ytArgs func(...string) []string, url, work string,
 	s config.Settings, r Reporter, run runFunc) (string, error) {
 
-	ffmpeg := tools.Find("ffmpeg", s.ToolPaths["ffmpeg"])
-	whisper := tools.Find("whisper-cli", s.ToolPaths["whisper-cli"])
-	model := tools.PickModel(s.WhisperModel)
-	switch {
-	case ffmpeg == "":
-		return "", errors.New("找不到 ffmpeg，請先到「環境檢查」安裝")
-	case whisper == "":
-		return "", errors.New("找不到 whisper-cli，請先到「環境檢查」安裝")
-	case model == "":
-		return "", errors.New("沒有 Whisper 模型，請先到「環境檢查」下載")
+	wt, err := findWhisperTools(s)
+	if err != nil {
+		return "", err
 	}
 
 	// 3. 下載音訊
 	r.Step(StepDownload, "running", "")
-	_, err := run(ytdlp, ytArgs("--newline", "-f", "bestaudio",
+	_, err = run(ytdlp, ytArgs("--newline", "-f", "bestaudio",
 		"-o", filepath.Join(work, "audio.%(ext)s"), url), func(_, line string) {
 		if m := dlPct.FindStringSubmatch(line); m != nil {
 			if v, err := strconv.ParseFloat(m[1], 64); err == nil {
@@ -289,12 +292,37 @@ func transcribe(ytdlp string, ytArgs func(...string) []string, url, work string,
 		return "", errors.New("找不到下載的音訊檔")
 	}
 	r.Step(StepDownload, "done", filepath.Base(audio))
+	return transcribeAudio(audio, work, wt, s, r, run)
+}
 
+// whisperTools 是轉錄需要的工具與模型路徑。
+type whisperTools struct{ ffmpeg, whisper, model string }
+
+func findWhisperTools(s config.Settings) (whisperTools, error) {
+	wt := whisperTools{
+		ffmpeg:  tools.Find("ffmpeg", s.ToolPaths["ffmpeg"]),
+		whisper: tools.Find("whisper-cli", s.ToolPaths["whisper-cli"]),
+		model:   tools.PickModel(s.WhisperModel),
+	}
+	switch {
+	case wt.ffmpeg == "":
+		return wt, errors.New("找不到 ffmpeg，請先到「環境檢查」安裝")
+	case wt.whisper == "":
+		return wt, errors.New("找不到 whisper-cli，請先到「環境檢查」安裝")
+	case wt.model == "":
+		return wt, errors.New("沒有 Whisper 模型，請先到「環境檢查」下載")
+	}
+	return wt, nil
+}
+
+// 步驟 4–5：任何影音檔 → 16 kHz WAV → Whisper
+func transcribeAudio(audio, work string, wt whisperTools, s config.Settings, r Reporter, run runFunc) (string, error) {
+	ffmpeg, whisper, model := wt.ffmpeg, wt.whisper, wt.model
 	// 4. 轉 16 kHz 單聲道 WAV
 	r.Step(StepConvert, "running", "")
 	wav := filepath.Join(work, "audio16k.wav")
 	if _, err := run(ffmpeg, []string{"-nostdin", "-loglevel", "error", "-y",
-		"-i", audio, "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", wav}, nil); err != nil {
+		"-i", audio, "-vn", "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", wav}, nil); err != nil {
 		r.Step(StepConvert, "error", err.Error())
 		return "", err
 	}
@@ -486,6 +514,9 @@ func buildDoc(c Content, provider, template, summary string, withText bool, now 
 
 // infoLine 是筆記開頭資訊行裡依來源不同的部分。
 func infoLine(c Content) string {
+	if c.Kind == source.Media {
+		return fmt.Sprintf("長度：%s｜逐字稿：%s", fmtDuration(c.Duration), c.TextSource)
+	}
 	if c.Kind.Spoken() {
 		return fmt.Sprintf("頻道：%s｜長度：%s｜逐字稿：%s", c.Author, fmtDuration(c.Duration), c.TextSource)
 	}
@@ -579,7 +610,9 @@ func frontMatter(c Content, provider, template string, now time.Time, aliases, a
 	fmt.Fprintf(&b, "type: %s\n", kind)
 	fmt.Fprintf(&b, "source: %s\n", yamlStr(c.Source))
 	if kind.Spoken() {
-		fmt.Fprintf(&b, "channel: %s\n", yamlStr(c.Author))
+		if kind == source.Video || c.Author != "" {
+			fmt.Fprintf(&b, "channel: %s\n", yamlStr(c.Author))
+		}
 		fmt.Fprintf(&b, "duration: %s\n", yamlStr(fmtDuration(c.Duration)))
 		fmt.Fprintf(&b, "transcript: %s\n", yamlStr(c.TextSource))
 	} else {

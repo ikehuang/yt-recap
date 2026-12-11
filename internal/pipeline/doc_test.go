@@ -187,3 +187,37 @@ func TestStepsFor(t *testing.T) {
 		t.Fatalf("影片步驟不對：%v", got)
 	}
 }
+
+func TestBuildDocMedia(t *testing.T) {
+	c := mediaContent("/Users/me/講座.mp3", "講座", 125, "逐字稿內容")
+	now := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
+	doc, name := buildDoc(c, "Claude", "學習筆記", "# 重點\n短標題：一場關於學習的講座\n標籤：#學習", true, now, ai.Library{})
+	for _, want := range []string{
+		"type: media\nsource: \"/Users/me/講座.mp3\"\nduration: \"2:05\"\ntranscript: \"Whisper\"\n",
+		"  - \"yt-recap\"\n  - \"media\"\n  - \"學習\"\n",
+		"> 長度：2:05｜逐字稿：Whisper｜摘要：Claude",
+		"## 完整逐字稿\n\n逐字稿內容\n",
+	} {
+		if !strings.Contains(doc, want) {
+			t.Fatalf("缺少 %q：\n%s", want, doc)
+		}
+	}
+	if strings.Contains(doc, "channel:") || strings.Contains(doc, "頻道：") || strings.Contains(doc, "img.youtube.com") {
+		t.Fatalf("本機影音不應有頻道或封面：\n%s", doc)
+	}
+	if name != "一場關於學習的講座" {
+		t.Fatalf("檔名不對：%q", name)
+	}
+	if got := StepsFor(source.Media); strings.Join(got, ",") != "read,convert,transcribe,summarize,save" {
+		t.Fatalf("本機影音步驟不對：%v", got)
+	}
+}
+
+func TestExpandHome(t *testing.T) {
+	if got := expandHome("/abs/a.mp3"); got != "/abs/a.mp3" {
+		t.Fatal(got)
+	}
+	if got := expandHome("~/a.mp3"); strings.HasPrefix(got, "~") {
+		t.Fatalf("~ 沒有展開：%q", got)
+	}
+}

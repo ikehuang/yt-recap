@@ -5,16 +5,16 @@ import {
   GetSettings, SaveSettings, ResetProviders, CheckEnv, ListModels, DownloadModel, CancelDownload,
   Start, Stop, History, OpenPath, OpenURL, ListTemplates, OpenTemplatesFolder,
   InstallTools, UpdateYtDlp, CancelInstall,
-  ChooseOutputDir,
+  ChooseOutputDir, ChooseFiles,
 } from '../wailsjs/go/main/App';
-import { EventsOn } from '../wailsjs/runtime/runtime';
+import { EventsOn, OnFileDrop } from '../wailsjs/runtime/runtime';
 
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // 步驟名稱；實際要顯示哪些步驟由後端的 steps 事件決定（依來源不同）
 const STEP_LABELS = {
-  info: '影片資訊', subtitles: '尋找字幕', download: '下載音訊',
+  info: '影片資訊', read: '讀取檔案', subtitles: '尋找字幕', download: '下載音訊',
   convert: '轉檔', transcribe: 'Whisper 轉錄', summarize: 'AI 整理', save: '儲存筆記',
 };
 const DEFAULT_STEPS = ['info', 'subtitles', 'download', 'convert', 'transcribe', 'summarize', 'save'];
@@ -221,6 +221,7 @@ function setRunning(on) {
   $('#btn-start').disabled = on;
   $('#btn-stop').disabled = !on;
   $('#urls').disabled = on;
+  $('#btn-add-files').disabled = on;
 }
 
 $('#btn-start').addEventListener('click', async () => {
@@ -236,6 +237,29 @@ $('#btn-start').addEventListener('click', async () => {
 });
 $('#btn-stop').addEventListener('click', () => Stop());
 
+// 把檔案路徑加到輸入框（略過已經在清單裡的）
+function addPaths(paths) {
+  const box = $('#urls');
+  const lines = box.value.split('\n').map((s) => s.trim()).filter(Boolean);
+  for (const p of paths) if (!lines.includes(p)) lines.push(p);
+  box.value = lines.join('\n');
+}
+
+$('#btn-add-files').addEventListener('click', async () => {
+  try {
+    const paths = await ChooseFiles();
+    if (paths?.length) addPaths(paths);
+  } catch (err) { toast(err.message || err); }
+});
+
+OnFileDrop((_x, _y, paths) => {
+  if (running) { toast('處理中，請等目前的清單完成再加入檔案'); return; }
+  if (paths?.length) {
+    addPaths(paths);
+    document.querySelector('[data-tab="run"]')?.click();
+  }
+}, false);
+
 EventsOn('job-start', ({ index, total, url }) => {
   $('#job-card').hidden = false;
   $('#job-title').textContent = url;
@@ -243,7 +267,7 @@ EventsOn('job-start', ({ index, total, url }) => {
   resetSteps();
 });
 
-EventsOn('steps', ({ steps }) => renderSteps(steps));
+EventsOn('steps', ({ steps }) => renderSteps(steps || []));
 
 EventsOn('step', ({ step, status, detail }) => {
   const li = $(`#steps li[data-step="${step}"]`);
@@ -251,7 +275,7 @@ EventsOn('step', ({ step, status, detail }) => {
   li.dataset.status = status;
   li.querySelector('.icon').setAttribute('aria-label', STATUS_TEXT[status] || STATUS_TEXT.pending);
   li.querySelector('.detail').textContent = detail || '';
-  if (step === 'info' && status === 'done' && detail) $('#job-title').textContent = detail.split('｜')[0];
+  if ((step === 'info' || step === 'read') && status === 'done' && detail) $('#job-title').textContent = detail.split('｜')[0];
 });
 
 EventsOn('progress', ({ pct, label }) => setProgress(pct, label));

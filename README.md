@@ -1,6 +1,6 @@
 # YT Recap — YouTube 影片學習筆記（Go + Wails）
 
-貼上 YouTube 或 Facebook 影片網址 → 本機下載與轉錄 → AI CLI 產生繁體中文學習筆記 → 存成本機 `.md`。
+貼上 YouTube 或 Facebook 影片網址（或加入本機影音檔）→ 本機下載與轉錄 → AI CLI 產生繁體中文學習筆記 → 存成本機 `.md`。
 要同步到 Google Drive，把輸出資料夾設在「Google Drive 電腦版」的雲端硬碟資料夾裡即可，app 本身不連線 Google。
 不需要安裝 Claude 桌面版，可以打包成 macOS `.app` 和 Windows `.exe`。
 
@@ -56,6 +56,13 @@ Facebook 沒有字幕，所以一律用 Whisper 轉錄。Facebook 用貼文內�
 過長時取第一句或截到 60 字。筆記開頭不放封面（Facebook 封面網址會過期），來源行有原始連結。
 貼文內文（最多 2000 字）會一起交給 AI，只用來核對 Whisper 可能聽錯的人名、專案名稱與網址；筆記內容仍以逐字稿為主，附在文末的逐字稿保持原樣。
 私人或社團影片需要登入，目前不支援。
+
+## 本機影音檔
+
+本機的錄音、錄影檔（mp3、m4a、wav、aac、flac、ogg、opus、wma、mp4、mov、m4v、mkv、webm、avi）也能整理成筆記：
+在輸入框貼上檔案路徑，按「加入檔案…」選檔，或直接把檔案拖進視窗。流程是 ffmpeg 轉檔 → Whisper 轉錄 → AI 整理，
+不會修改或刪除原始檔案。筆記屬性的 `type` 是 `media`，固定標籤是 `yt-recap` 和 `media`，標題用檔名。
+Windows「複製為路徑」帶的雙引號和 `file://` 網址都可以直接貼上。
 
 ## AI CLI
 

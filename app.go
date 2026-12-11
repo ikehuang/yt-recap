@@ -18,6 +18,7 @@ import (
 	"yt-recap/internal/config"
 	"yt-recap/internal/installer"
 	"yt-recap/internal/pipeline"
+	"yt-recap/internal/source"
 	"yt-recap/internal/tools"
 )
 
@@ -53,6 +54,15 @@ func (a *App) ChooseOutputDir(current string) (string, error) {
 		Title:                "選擇筆記輸出資料夾",
 		DefaultDirectory:     current,
 		CanCreateDirectories: true,
+	})
+}
+
+// ChooseFiles 開啟選檔視窗，回傳選到的本機影音檔路徑。
+func (a *App) ChooseFiles() ([]string, error) {
+	pattern := "*" + strings.Join(source.MediaExts, ";*")
+	return wruntime.OpenMultipleFilesDialog(a.ctx, wruntime.OpenDialogOptions{
+		Title:   "選擇影音檔",
+		Filters: []wruntime.FileFilter{{DisplayName: "影音檔", Pattern: pattern}},
 	})
 }
 
@@ -154,7 +164,7 @@ func (a *App) Start(urls []string) error {
 		}
 	}
 	if len(list) == 0 {
-		return errors.New("請輸入至少一個網址")
+		return errors.New("請輸入至少一個網址或檔案")
 	}
 	a.mu.Lock()
 	if a.cancel != nil {

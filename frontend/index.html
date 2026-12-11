@@ -21,8 +21,8 @@
   <section id="tab-run" class="tab active">
     <div class="card">
       <div class="field">
-        <label for="urls">影片網址（YouTube、Facebook，一行一個）</label>
-        <textarea id="urls" rows="3" placeholder="https://www.youtube.com/watch?v=..."></textarea>
+        <label for="urls">影片網址或本機影音檔（YouTube、Facebook、mp3、mp4…，一行一個）</label>
+        <textarea id="urls" rows="3" placeholder="https://www.youtube.com/watch?v=...&#10;也可以把影音檔拖進視窗"></textarea>
       </div>
       <div class="row">
         <label class="inline">AI
@@ -31,6 +31,7 @@
         <label class="inline">版型
           <select id="quick-template"></select>
         </label>
+        <button id="btn-add-files">加入檔案…</button>
         <span class="spacer"></span>
         <button id="btn-stop" disabled>停止</button>
         <button id="btn-start" class="primary">開始</button>
