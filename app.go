@@ -57,12 +57,12 @@ func (a *App) ChooseOutputDir(current string) (string, error) {
 	})
 }
 
-// ChooseFiles 開啟選檔視窗，回傳選到的本機影音檔路徑。
+// ChooseFiles 開啟選檔視窗，回傳選到的本機影音檔與 PDF 路徑。
 func (a *App) ChooseFiles() ([]string, error) {
-	pattern := "*" + strings.Join(source.MediaExts, ";*")
+	pattern := "*" + strings.Join(source.FileExts(), ";*")
 	return wruntime.OpenMultipleFilesDialog(a.ctx, wruntime.OpenDialogOptions{
-		Title:   "選擇影音檔",
-		Filters: []wruntime.FileFilter{{DisplayName: "影音檔", Pattern: pattern}},
+		Title:   "選擇影音檔或 PDF",
+		Filters: []wruntime.FileFilter{{DisplayName: "影音檔、PDF", Pattern: pattern}},
 	})
 }
 
@@ -78,11 +78,12 @@ func (a *App) History() []config.HistoryItem { return config.History() }
 // ---------- 環境檢查 ----------
 
 type ToolStatus struct {
-	Name    string           `json:"name"`
-	Path    string           `json:"path"`
-	Found   bool             `json:"found"`
-	Install installer.Method `json:"install"`
-	Managed bool             `json:"managed"` // 由本 app 安裝（在 BinDir）
+	Name     string           `json:"name"`
+	Path     string           `json:"path"`
+	Found    bool             `json:"found"`
+	Install  installer.Method `json:"install"`
+	Managed  bool             `json:"managed"`  // 由本 app 安裝（在 BinDir）
+	Optional bool             `json:"optional"` // 選用：只有部分來源需要（例如 PDF）
 }
 
 type EnvReport struct {
@@ -98,12 +99,18 @@ type EnvReport struct {
 func (a *App) CheckEnv() EnvReport {
 	s := config.Load()
 	rep := EnvReport{OS: runtime.GOOS, Arch: runtime.GOARCH, Threads: pipeline.Threads(), OutputDir: s.OutputDir}
-	for _, name := range installer.Tools {
+	add := func(name string, optional bool) {
 		p := tools.Find(name, s.ToolPaths[name])
 		rep.Tools = append(rep.Tools, ToolStatus{
 			Name: name, Path: p, Found: p != "", Install: installer.MethodFor(name),
-			Managed: p != "" && strings.HasPrefix(p, tools.BinDir()),
+			Managed: p != "" && strings.HasPrefix(p, tools.BinDir()), Optional: optional,
 		})
+	}
+	for _, name := range installer.Tools {
+		add(name, false)
+	}
+	for _, name := range installer.OptionalTools {
+		add(name, true)
 	}
 	rep.Models = tools.ListModels()
 	rep.Providers = ai.Check(s.Providers)

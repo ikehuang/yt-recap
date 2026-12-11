@@ -39,7 +39,7 @@ func SearchPath() []string {
 	pathOnce.Do(func() {
 		home, _ := os.UserHomeDir()
 		var dirs []string
-		dirs = append(dirs, BinDir(), filepath.Join(BinDir(), "whisper"))
+		dirs = append(dirs, BinDir(), filepath.Join(BinDir(), "whisper"), filepath.Join(BinDir(), "poppler", "bin"))
 		dirs = append(dirs, filepath.SplitList(os.Getenv("PATH"))...)
 		if runtime.GOOS == "windows" {
 			local := os.Getenv("LOCALAPPDATA")

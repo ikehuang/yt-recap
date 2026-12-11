@@ -35,8 +35,11 @@ var (
 	findTool     = func(name string) string { return tools.Find(name, "") }
 )
 
-// Tools 是可以安裝的工具。
+// Tools 是處理影片必備的工具（「一鍵安裝缺少的工具」只裝這些）。
 var Tools = []string{"yt-dlp", "ffmpeg", "whisper-cli"}
+
+// OptionalTools 是只有部分來源需要的工具：pdftotext（poppler）只在處理 PDF 時用到。
+var OptionalTools = []string{"pdftotext"}
 
 // Reporter 回報安裝進度。
 type Reporter interface {
@@ -58,11 +61,12 @@ func MethodFor(tool string) Method {
 			"yt-dlp":      "github.com/yt-dlp/yt-dlp",
 			"ffmpeg":      "gyan.dev（release essentials，約 120 MB）",
 			"whisper-cli": "github.com/ggml-org/whisper.cpp（CPU 版）",
+			"pdftotext":   "github.com/oschwartz10612/poppler-windows（約 45 MB）",
 		}[tool]
 		return Method{Kind: "download", Detail: "自動下載：" + src}
 	case "darwin":
 		if findTool("brew") != "" {
-			f := map[string]string{"yt-dlp": "yt-dlp", "ffmpeg": "ffmpeg", "whisper-cli": "whisper-cpp"}[tool]
+			f := map[string]string{"yt-dlp": "yt-dlp", "ffmpeg": "ffmpeg", "whisper-cli": "whisper-cpp", "pdftotext": "poppler"}[tool]
 			return Method{Kind: "brew", Detail: "brew install " + f}
 		}
 		if tool == "yt-dlp" {
@@ -88,6 +92,8 @@ func Install(ctx context.Context, tool string, r Reporter) (string, error) {
 		err = installFFmpegWindows(ctx, r)
 	case tool == "whisper-cli":
 		err = installWhisperWindows(ctx, r)
+	case tool == "pdftotext":
+		err = installPopplerWindows(ctx, r)
 	default:
 		err = fmt.Errorf("不支援的工具：%s", tool)
 	}
@@ -219,6 +225,45 @@ func installWhisperWindows(ctx context.Context, r Reporter) error {
 	return err
 }
 
+// ---------- poppler（Windows，pdftotext / pdfinfo）----------
+
+// installPopplerWindows 安裝 poppler-windows 到 BinDir()/poppler：
+//
+//	bin/            pdftotext.exe、pdfinfo.exe 與所需 DLL（zip 的 Library/bin）
+//	share/poppler/  CMap 等字元對應資料（zip 根目錄的 share/poppler）；poppler 會找 exe 旁的 ../share/poppler，
+//	                沒有它的話，沒有內嵌對應表的中日韓 PDF 會擷取出亂碼或空白。
+func installPopplerWindows(ctx context.Context, r Reporter) error {
+	a, err := githubAssetMatch(ctx, "oschwartz10612/poppler-windows", func(name string) bool {
+		return strings.HasPrefix(name, "Release-") && strings.HasSuffix(name, ".zip")
+	})
+	if err != nil {
+		return err
+	}
+	zipPath := filepath.Join(binDir(), ".download", a.Name)
+	r.Log(fmt.Sprintf("下載 poppler %s（%s）", a.Tag, a.Name))
+	if err := download.File(ctx, a.URL, zipPath, a.SHA256, progress(r, "pdftotext")); err != nil {
+		return err
+	}
+	defer os.Remove(zipPath)
+
+	bin, err := zipDirOf(zipPath, "pdftotext.exe") // 例如 poppler-26.09.0/Library/bin
+	if err != nil {
+		return err
+	}
+	top := strings.SplitN(bin, "/", 2)[0] // poppler-26.09.0
+	dst := filepath.Join(binDir(), "poppler")
+	_ = os.RemoveAll(dst)
+	r.Log("解壓 pdftotext.exe、pdfinfo.exe 與相關 DLL")
+	if _, err := extract(zipPath, filepath.Join(dst, "bin"), func(name string) bool {
+		return filepath.ToSlash(filepath.Dir(name)) == bin
+	}); err != nil {
+		return err
+	}
+	r.Log("解壓字元對應資料（share/poppler）")
+	_, err = extractTree(zipPath, top+"/share/poppler/", filepath.Join(dst, "share", "poppler"))
+	return err
+}
+
 // ---------- GitHub ----------
 
 // Asset 是一個可下載的 release 檔案。
@@ -228,6 +273,22 @@ type Asset struct {
 
 // githubAsset 從最近的 release（含預發布）找第一個符合名稱的檔案；names 依偏好排序。
 func githubAsset(ctx context.Context, repo string, names ...string) (Asset, error) {
+	for i, want := range names {
+		a, err := githubAssetMatch(ctx, repo, func(name string) bool { return name == want })
+		if err == nil || i == len(names)-1 || !errors.Is(err, errNoAsset) {
+			if errors.Is(err, errNoAsset) {
+				err = fmt.Errorf("%s 最近的 release 都沒有 %s", repo, strings.Join(names, " / "))
+			}
+			return a, err
+		}
+	}
+	return Asset{}, errors.New("沒有指定檔名")
+}
+
+var errNoAsset = errors.New("找不到符合的檔案")
+
+// githubAssetMatch 從最近的 release（含預發布、由新到舊）找第一個檔名符合 match 的檔案。
+func githubAssetMatch(ctx context.Context, repo string, match func(name string) bool) (Asset, error) {
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, GitHubAPI+"/repos/"+repo+"/releases?per_page=15", nil)
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "yt-recap")
@@ -255,15 +316,13 @@ func githubAsset(ctx context.Context, repo string, names ...string) (Asset, erro
 		if rel.Draft {
 			continue
 		}
-		for _, want := range names {
-			for _, a := range rel.Assets {
-				if a.Name == want {
-					return Asset{Name: a.Name, URL: a.URL, SHA256: strings.TrimPrefix(a.Digest, "sha256:"), Tag: rel.Tag}, nil
-				}
+		for _, a := range rel.Assets {
+			if match(a.Name) {
+				return Asset{Name: a.Name, URL: a.URL, SHA256: strings.TrimPrefix(a.Digest, "sha256:"), Tag: rel.Tag}, nil
 			}
 		}
 	}
-	return Asset{}, fmt.Errorf("%s 最近的 release 都沒有 %s", repo, strings.Join(names, " / "))
+	return Asset{}, fmt.Errorf("%s：%w", repo, errNoAsset)
 }
 
 func fetchText(ctx context.Context, url string) (string, error) {
@@ -317,6 +376,35 @@ func extract(zipPath, dst string, keep func(name string) bool) (int, error) {
 			continue
 		}
 		if err := writeZipFile(f, filepath.Join(dst, base)); err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
+}
+
+// extractTree 把 zip 裡 prefix（以 / 結尾）底下的檔案依原本的子資料夾結構解壓到 dst。
+// 路徑含 .. 或絕對路徑的項目會略過，不會寫到 dst 以外。
+func extractTree(zipPath, prefix, dst string) (int, error) {
+	zr, err := zip.OpenReader(zipPath)
+	if err != nil {
+		return 0, err
+	}
+	defer zr.Close()
+	n := 0
+	for _, f := range zr.File {
+		if f.FileInfo().IsDir() || !strings.HasPrefix(f.Name, prefix) {
+			continue
+		}
+		rel := strings.TrimPrefix(f.Name, prefix)
+		if rel == "" || strings.HasPrefix(rel, "/") || strings.Contains(rel, `\`) || strings.Contains("/"+rel+"/", "/../") {
+			continue
+		}
+		path := filepath.Join(dst, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return n, err
+		}
+		if err := writeZipFile(f, path); err != nil {
 			return n, err
 		}
 		n++

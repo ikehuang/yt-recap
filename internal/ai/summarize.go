@@ -89,6 +89,9 @@ func Summarize(ctx context.Context, p Provider, tmpl Template, meta Meta, transc
 		if w.Spoken {
 			fix = "依上下文修正同音錯字。"
 		}
+		if w.Cite != "" {
+			fix += w.Cite
+		}
 		prompt := fmt.Sprintf(`以下是一段長%s%s的第 %d / %d 部分。請用繁體中文（台灣用語）整理這一段的詳細重點：
 保留重要數字、例子、步驟與專有名詞，依內容分小節，使用 Markdown。%s不要開場白。
 

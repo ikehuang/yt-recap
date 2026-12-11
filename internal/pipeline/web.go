@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 
 	"yt-recap/internal/config"
 	"yt-recap/internal/source"
@@ -20,7 +22,7 @@ func acquireWeb(ctx context.Context, url string, s config.Settings, r Reporter, 
 	r.Step(StepFetch, "running", "")
 	page, err := web.Fetch(ctx, url)
 	if errors.Is(err, web.ErrPDF) {
-		err = errors.New("這個網址是 PDF 檔，目前還不支援（之後的版本會加入）")
+		return pdfFromURL(ctx, url, page.HTML, s, r, run)
 	}
 	if err != nil {
 		if ctx.Err() != nil {
@@ -79,6 +81,22 @@ func acquireWeb(ctx context.Context, url string, s config.Settings, r Reporter, 
 	c.Title = title
 	c.work = work
 	return c, nil
+}
+
+// pdfFromURL 把網址下載到的 PDF 存進暫存資料夾，再照本機 PDF 處理；筆記來源寫原始網址。
+func pdfFromURL(ctx context.Context, url string, data []byte, s config.Settings, r Reporter, run runFunc) (Content, error) {
+	fetched := fmt.Sprintf("PDF，%d KB", (len(data)+1023)/1024)
+	r.Steps(append([]string{StepFetch}, StepsFor(source.PDF)...))
+	r.Step(StepFetch, "done", fetched)
+	work, err := newWork(s, webID(url))
+	if err != nil {
+		return Content{}, err
+	}
+	path := filepath.Join(work, "document.pdf")
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		return Content{}, err
+	}
+	return pdfContentFrom(ctx, path, url, work, s, r, run)
 }
 
 func webContent(url string, art web.Article) Content {

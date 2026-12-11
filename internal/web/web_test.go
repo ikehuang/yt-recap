@@ -117,3 +117,14 @@ func TestExtractMediaPage(t *testing.T) {
 		t.Fatal("og:type video 應標示為影音頁")
 	}
 }
+
+func TestFetchPDFByURLSuffix(t *testing.T) {
+	url := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/octet-stream")
+		_, _ = w.Write([]byte("%PDF-1.4 data"))
+	})
+	page, err := Fetch(context.Background(), url+"/a.pdf")
+	if !errors.Is(err, ErrPDF) || string(page.HTML) != "%PDF-1.4 data" {
+		t.Fatalf("octet-stream 的 PDF 也應辨認出來：%v", err)
+	}
+}

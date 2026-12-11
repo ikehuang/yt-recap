@@ -90,6 +90,8 @@ func StepsFor(k source.Kind) []string {
 	switch k {
 	case source.Web:
 		return []string{StepFetch, StepExtract, StepSummarize, StepSave}
+	case source.PDF:
+		return []string{StepRead, StepExtract, StepSummarize, StepSave}
 	case source.Media:
 		return []string{StepRead, StepConvert, StepTranscribe, StepSummarize, StepSave}
 	default:
@@ -107,7 +109,7 @@ func Run(ctx context.Context, input string, s config.Settings, r Reporter) (*Res
 	kind := source.Detect(input)
 	if kind == source.Unsupported {
 		r.Steps([]string{}) // 沒有要跑的步驟，畫面只顯示錯誤
-		return nil, fmt.Errorf("不支援這種檔案：%s\n（目前支援的本機檔案：%s）", filepath.Base(input), strings.Join(source.MediaExts, " "))
+		return nil, fmt.Errorf("不支援這種檔案：%s\n（目前支援的本機檔案：%s）", filepath.Base(input), strings.Join(source.FileExts(), " "))
 	}
 	r.Steps(StepsFor(kind))
 	env := tools.Env()
@@ -123,6 +125,8 @@ func Run(ctx context.Context, input string, s config.Settings, r Reporter) (*Res
 		c, err = acquireMedia(ctx, input, s, r, run)
 	case source.Web:
 		c, err = acquireWeb(ctx, input, s, r, run)
+	case source.PDF:
+		c, err = acquirePDF(ctx, input, s, r, run)
 	default:
 		c, err = acquireVideo(ctx, input, s, r, run)
 	}

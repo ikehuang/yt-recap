@@ -30,6 +30,9 @@ var MediaExts = []string{
 	".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi",
 }
 
+// FileExts 是所有支援的本機檔案副檔名（影音 + PDF），選檔視窗與錯誤訊息用。
+func FileExts() []string { return append(append([]string{}, MediaExts...), ".pdf") }
+
 // winDrive 是 Windows 磁碟路徑開頭，例如 C:\ 或 C:/。
 var winDrive = regexp.MustCompile(`^[A-Za-z]:[\\/]`)
 
@@ -91,6 +94,9 @@ func Detect(input string) Kind {
 		return Video
 	}
 	ext := strings.ToLower(filepath.Ext(input))
+	if ext == ".pdf" {
+		return PDF
+	}
 	for _, e := range MediaExts {
 		if ext == e {
 			return Media

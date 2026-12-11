@@ -36,3 +36,13 @@ func TestHeaderByKind(t *testing.T) {
 		t.Errorf("PDF header 不對：%q", h)
 	}
 }
+
+func TestPDFCitesPages(t *testing.T) {
+	s := FindTemplate("study").Instructions(source.PDF)
+	if !strings.Contains(s, "（p.N）") || !strings.Contains(s, "PDF 文件內文") {
+		t.Fatalf("PDF 提示詞應要求標頁碼：\n%s", s)
+	}
+	if strings.Contains(FindTemplate("study").Instructions(source.Web), "p.N") {
+		t.Fatal("網頁不應要求標頁碼")
+	}
+}

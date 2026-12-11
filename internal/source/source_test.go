@@ -23,7 +23,8 @@ func TestDetect(t *testing.T) {
 		{"~/Downloads/會議錄影.mp4", Media},
 		{`C:\Users\me\Videos\課程.mkv`, Media},
 		{`\\nas\share\a.m4a`, Media},
-		{"/Users/me/文件.pdf", Unsupported},
+		{"/Users/me/文件.PDF", PDF},
+		{"/Users/me/簡報.pptx", Unsupported},
 		{"/Users/me/沒有副檔名", Unsupported},
 	}
 	for _, c := range cases {

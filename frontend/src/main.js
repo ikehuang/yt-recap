@@ -373,11 +373,13 @@ async function refreshEnv() {
     } else {
       action = `<button class="small" data-install="${esc(t.name)}">安裝</button> <span class="muted small">${esc(t.install.detail)}</span>`;
     }
+    // 選用工具（pdftotext）沒裝不算缺少，只在處理 PDF 時需要
+    const state = t.found ? ['ok', '已安裝'] : t.optional ? ['off', '選用（處理 PDF 需要）'] : ['bad', '缺少'];
     return `<tr><td class="name">${esc(t.name)}</td>
-      <td class="state ${t.found ? 'ok' : 'bad'}" data-tool-state="${esc(t.name)}">${t.found ? '已安裝' : '缺少'}</td>
+      <td class="state ${state[0]}" data-tool-state="${esc(t.name)}">${state[1]}</td>
       <td>${action}</td></tr>`;
   }).join('');
-  const installable = env.tools.filter((t) => !t.found && t.install.kind !== 'manual');
+  const installable = env.tools.filter((t) => !t.found && !t.optional && t.install.kind !== 'manual');
   $('#btn-install-all').hidden = installable.length === 0 || installing;
   setInstallButtons();
 

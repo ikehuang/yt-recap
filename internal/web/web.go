@@ -25,8 +25,11 @@ import (
 	"golang.org/x/net/html/charset"
 )
 
-// MaxBytes 是網頁大小上限。
-const MaxBytes = 10 << 20
+// MaxBytes 是網頁大小上限；PDF 的上限是 MaxPDFBytes。
+const (
+	MaxBytes    = 10 << 20
+	MaxPDFBytes = 100 << 20
+)
 
 // ErrPDF 表示網址回傳的是 PDF，不是網頁。
 var ErrPDF = errors.New("網址回傳的是 PDF")
@@ -67,18 +70,26 @@ func Fetch(ctx context.Context, rawURL string) (Page, error) {
 		}
 		return Page{}, fmt.Errorf("網站回應 %s%s", resp.Status, hint)
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, MaxBytes+1))
+	ct := resp.Header.Get("Content-Type")
+	mt, _, _ := mime.ParseMediaType(ct)
+	// 可能是 PDF 時（Content-Type 或網址看起來是）放寬大小上限
+	limit := MaxBytes
+	if mt == "application/pdf" || mt == "application/octet-stream" ||
+		strings.HasSuffix(strings.ToLower(resp.Request.URL.Path), ".pdf") {
+		limit = MaxPDFBytes
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, int64(limit)+1))
 	if err != nil {
 		return Page{}, fmt.Errorf("下載中斷：%w", err)
 	}
-	if len(body) > MaxBytes {
-		return Page{}, fmt.Errorf("網頁超過 %d MB，不處理", MaxBytes>>20)
+	if len(body) > limit {
+		return Page{}, fmt.Errorf("檔案超過 %d MB，不處理", limit>>20)
 	}
-
-	ct := resp.Header.Get("Content-Type")
-	mt, _, _ := mime.ParseMediaType(ct)
 	if mt == "application/pdf" || bytes.HasPrefix(body, []byte("%PDF-")) {
 		return Page{URL: resp.Request.URL, HTML: body}, ErrPDF
+	}
+	if len(body) > MaxBytes {
+		return Page{}, fmt.Errorf("網頁超過 %d MB，不處理", MaxBytes>>20)
 	}
 	if mt != "" && mt != "text/html" && mt != "application/xhtml+xml" && mt != "text/plain" {
 		return Page{}, fmt.Errorf("這個網址不是網頁（%s）", mt)

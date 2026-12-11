@@ -1,6 +1,6 @@
 # YT Recap — YouTube 影片學習筆記（Go + Wails）
 
-貼上 YouTube 或 Facebook 影片網址（或網頁文章、本機影音檔）→ 本機下載與轉錄 → AI CLI 產生繁體中文學習筆記 → 存成本機 `.md`。
+貼上 YouTube 或 Facebook 影片網址（或網頁文章、PDF、本機影音檔）→ 本機下載與轉錄 → AI CLI 產生繁體中文學習筆記 → 存成本機 `.md`。
 要同步到 Google Drive，把輸出資料夾設在「Google Drive 電腦版」的雲端硬碟資料夾裡即可，app 本身不連線 Google。
 不需要安裝 Claude 桌面版，可以打包成 macOS `.app` 和 Windows `.exe`。
 
@@ -67,7 +67,19 @@ Facebook 沒有字幕，所以一律用 Whisper 轉錄。Facebook 用貼文內�
 - **不附原文**：「筆記附上完整逐字稿」只適用影片與影音檔，網頁筆記只留來源連結。
 - 內文少於 200 字，或網頁標示自己是影音頁（`og:type` 為 video/music）時，會改試 yt-dlp（例如 Podcast、其他影片網站）。
   影音頁 yt-dlp 也無法處理時，退回整理網頁上的文字。
-- **不支援**：需要登入的頁面、付費牆、內容由 JavaScript 載入的網頁。PDF 網址會在之後的版本支援。
+- **不支援**：需要登入的頁面、付費牆、內容由 JavaScript 載入的網頁。網址指向 PDF 時會改用下面的 PDF 流程。
+
+## PDF
+
+本機 PDF（貼上路徑、「加入檔案…」或拖進視窗）與指向 PDF 的網址都可以處理：讀取檔案資訊 → 擷取文字 → AI 整理。
+
+- 需要 poppler 的 `pdftotext` / `pdfinfo`。「環境檢查」把它列為**選用**工具（沒裝不影響影片功能，「一鍵安裝缺少的工具」也不會裝它），
+  按它旁邊的「安裝」：macOS 用 `brew install poppler`；Windows 下載 [poppler-windows](https://github.com/oschwartz10612/poppler-windows)
+  （約 45 MB，有 SHA-256 校驗），裝到 `bin/poppler/bin`，字元對應資料放在 `bin/poppler/share/poppler`（中文 PDF 需要）。
+- 每頁開頭會加上「【第 N 頁】」，AI 會在重點後面用「（p.N）」標出頁碼，方便回頭查原文。
+- 標題用 PDF 內建的標題；沒有或是「Microsoft Word - xxx.docx」「untitled」這類值時改用檔名（網址則用網址最後一段）。
+- 筆記屬性的 `type` 是 `pdf`，另有 `author`、`pages`；固定標籤是 `yt-recap` 和 `pdf`。**不附原文**。
+- **不支援**：掃描版或純圖片的 PDF（平均每頁少於 50 字會直接說明，不做 OCR）、有開啟密碼的 PDF。網址下載的 PDF 上限 100 MB。
 
 ## 本機影音檔
 
