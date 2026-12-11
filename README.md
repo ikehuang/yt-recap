@@ -19,6 +19,9 @@
 
 需要：Go 1.26+、Node 18+、Wails v2（`go install github.com/wailsapp/wails/v2/cmd/wails@latest`）
 
+> 編譯出來的 macOS app 能支援的最低版本由 Go 版本決定：Go 1.27 需要 macOS 13 Ventura 以上（Go 1.26 是 macOS 12）。
+> 發佈的 dmg 用 Go 1.27 編譯，所以安裝說明寫 macOS 13 以上；換 Go 版本時記得一併更新。
+
 ```bash
 wails dev                                # 開發模式（熱重載）
 wails build                              # macOS → build/bin/yt-recap.app
