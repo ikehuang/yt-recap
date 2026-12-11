@@ -1,6 +1,6 @@
 # YT Recap — YouTube 影片學習筆記（Go + Wails）
 
-貼上 YouTube 或 Facebook 影片網址（或加入本機影音檔）→ 本機下載與轉錄 → AI CLI 產生繁體中文學習筆記 → 存成本機 `.md`。
+貼上 YouTube 或 Facebook 影片網址（或網頁文章、本機影音檔）→ 本機下載與轉錄 → AI CLI 產生繁體中文學習筆記 → 存成本機 `.md`。
 要同步到 Google Drive，把輸出資料夾設在「Google Drive 電腦版」的雲端硬碟資料夾裡即可，app 本身不連線 Google。
 不需要安裝 Claude 桌面版，可以打包成 macOS `.app` 和 Windows `.exe`。
 
@@ -56,6 +56,18 @@ Facebook 沒有字幕，所以一律用 Whisper 轉錄。Facebook 用貼文內�
 過長時取第一句或截到 60 字。筆記開頭不放封面（Facebook 封面網址會過期），來源行有原始連結。
 貼文內文（最多 2000 字）會一起交給 AI，只用來核對 Whisper 可能聽錯的人名、專案名稱與網址；筆記內容仍以逐字稿為主，附在文末的逐字稿保持原樣。
 私人或社團影片需要登入，目前不支援。
+
+## 網頁文章
+
+一般網頁網址（YouTube、Facebook、Vimeo、Bilibili 以外的網站）會當成文章處理：下載網頁 → 擷取內文 → AI 整理。
+內文用 [go-readability](https://codeberg.org/readeck/go-readability) 擷取，轉成保留標題、清單、表格與連結的 Markdown，
+圖片、選單、頁尾與廣告會被拿掉；Big5 等舊編碼會自動轉成 UTF-8。不需要安裝額外工具。
+
+- 筆記屬性的 `type` 是 `web`，另有 `author`、`site`；固定標籤是 `yt-recap` 和 `web`。
+- **不附原文**：「筆記附上完整逐字稿」只適用影片與影音檔，網頁筆記只留來源連結。
+- 內文少於 200 字，或網頁標示自己是影音頁（`og:type` 為 video/music）時，會改試 yt-dlp（例如 Podcast、其他影片網站）。
+  影音頁 yt-dlp 也無法處理時，退回整理網頁上的文字。
+- **不支援**：需要登入的頁面、付費牆、內容由 JavaScript 載入的網頁。PDF 網址會在之後的版本支援。
 
 ## 本機影音檔
 

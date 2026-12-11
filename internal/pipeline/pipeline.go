@@ -33,7 +33,9 @@ const (
 	StepTranscribe = "transcribe"
 	StepSummarize  = "summarize"
 	StepSave       = "save"
-	StepRead       = "read" // 本機檔案：讀取檔案資訊
+	StepRead       = "read"    // 本機檔案：讀取檔案資訊
+	StepFetch      = "fetch"   // 網頁：下載
+	StepExtract    = "extract" // 網頁：擷取內文
 )
 
 // Reporter 把進度送到介面。
@@ -86,6 +88,8 @@ type Content struct {
 // StepsFor 回傳某種來源會經過的步驟，前端依此畫出步驟清單。
 func StepsFor(k source.Kind) []string {
 	switch k {
+	case source.Web:
+		return []string{StepFetch, StepExtract, StepSummarize, StepSave}
 	case source.Media:
 		return []string{StepRead, StepConvert, StepTranscribe, StepSummarize, StepSave}
 	default:
@@ -117,6 +121,8 @@ func Run(ctx context.Context, input string, s config.Settings, r Reporter) (*Res
 	switch kind {
 	case source.Media:
 		c, err = acquireMedia(ctx, input, s, r, run)
+	case source.Web:
+		c, err = acquireWeb(ctx, input, s, r, run)
 	default:
 		c, err = acquireVideo(ctx, input, s, r, run)
 	}

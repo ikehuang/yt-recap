@@ -121,7 +121,7 @@ type Content struct {
 | 0 ✅ | 先提交目前未提交的 Obsidian 相關筆記功能（`library.go` 等），從乾淨的狀態開始 | — |
 | 1 ✅ | 重構：`Content`、`acquire`／`finish`、動態步驟、提示詞依來源用詞。**影片輸出不變** | 現有單元測試全過；`YTS_LIVE` 跑一次影片端到端 |
 | 2 ✅ | 本機影音檔 + 「加入檔案…」+ 拖放 | 用一段本機 m4a、一段 mp4 實測 |
-| 3 | 網頁 | `testdata/` 放幾個 HTML（含 Big5、無內文頁）做單元測試；`YTS_LIVE` 抓一篇真實文章 |
+| 3 ✅ | 網頁 | `testdata/` 放幾個 HTML（含 Big5、無內文頁）做單元測試；`YTS_LIVE` 抓一篇真實文章 |
 | 4 | PDF + poppler 安裝 | 分頁標記、掃描版偵測的單元測試；Mac 實測中文 PDF；`TestLiveResolve` 加 poppler |
 | 5 | 「文章重點」版型、README、CLAUDE.md、安裝說明更新 | — |
 

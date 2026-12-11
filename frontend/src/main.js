@@ -14,7 +14,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 
 // 步驟名稱；實際要顯示哪些步驟由後端的 steps 事件決定（依來源不同）
 const STEP_LABELS = {
-  info: '影片資訊', read: '讀取檔案', subtitles: '尋找字幕', download: '下載音訊',
+  info: '影片資訊', read: '讀取檔案', fetch: '下載網頁', extract: '擷取內文', subtitles: '尋找字幕', download: '下載音訊',
   convert: '轉檔', transcribe: 'Whisper 轉錄', summarize: 'AI 整理', save: '儲存筆記',
 };
 const DEFAULT_STEPS = ['info', 'subtitles', 'download', 'convert', 'transcribe', 'summarize', 'save'];
@@ -275,7 +275,7 @@ EventsOn('step', ({ step, status, detail }) => {
   li.dataset.status = status;
   li.querySelector('.icon').setAttribute('aria-label', STATUS_TEXT[status] || STATUS_TEXT.pending);
   li.querySelector('.detail').textContent = detail || '';
-  if ((step === 'info' || step === 'read') && status === 'done' && detail) $('#job-title').textContent = detail.split('｜')[0];
+  if (['info', 'read', 'extract'].includes(step) && status === 'done' && detail) $('#job-title').textContent = detail.split('｜')[0];
 });
 
 EventsOn('progress', ({ pct, label }) => setProgress(pct, label));

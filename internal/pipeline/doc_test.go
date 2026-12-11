@@ -7,6 +7,7 @@ import (
 
 	"yt-recap/internal/ai"
 	"yt-recap/internal/source"
+	"yt-recap/internal/web"
 )
 
 func TestBuildDocVideoEmbed(t *testing.T) {
@@ -219,5 +220,18 @@ func TestExpandHome(t *testing.T) {
 	}
 	if got := expandHome("~/a.mp3"); strings.HasPrefix(got, "~") {
 		t.Fatalf("~ 沒有展開：%q", got)
+	}
+}
+
+func TestWebContent(t *testing.T) {
+	c := webContent("https://example.com/a", web.Article{Title: "標題", Byline: "作者", SiteName: "網站", Markdown: "內文"})
+	if c.Kind != source.Web || c.Site != "web" || c.Author != "作者" || c.SiteName != "網站" || c.TextSource != "網頁內文" {
+		t.Fatalf("網頁內容欄位不對：%+v", c)
+	}
+	if got := StepsFor(source.Web); strings.Join(got, ",") != "fetch,extract,summarize,save" {
+		t.Fatalf("網頁步驟不對：%v", got)
+	}
+	if webID("https://a") == webID("https://b") || !strings.HasPrefix(webID("x"), "web-") {
+		t.Fatal("webID 不對")
 	}
 }

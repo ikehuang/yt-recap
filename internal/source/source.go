@@ -56,10 +56,38 @@ func IsLocalPath(s string) bool {
 	return strings.HasPrefix(s, "/") || strings.HasPrefix(s, "~") || strings.HasPrefix(s, `\\`) || winDrive.MatchString(s)
 }
 
+// videoHosts 是一律交給 yt-dlp 的影片網站（含子網域，例如 m.youtube.com）。
+var videoHosts = []string{
+	"youtube.com", "youtu.be", "youtube-nocookie.com",
+	"facebook.com", "fb.watch", "fb.com",
+	"vimeo.com", "bilibili.com", "b23.tv",
+}
+
+// IsVideoHost 判斷網址是不是已知的影片網站。
+func IsVideoHost(rawURL string) bool {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	for _, h := range videoHosts {
+		if host == h || strings.HasSuffix(host, "."+h) {
+			return true
+		}
+	}
+	return false
+}
+
 // Detect 判斷輸入是哪一種來源。輸入要先經過 Clean。
-// 本機路徑依副檔名判斷；其他輸入都當成線上影片交給 yt-dlp（維持原本的行為）。
+//   - 本機路徑依副檔名判斷。
+//   - http(s) 網址：已知影片網站交給 yt-dlp，其他當成網頁（內文太少時 pipeline 會再改試 yt-dlp）。
+//   - 其他輸入（例如沒有 https:// 的 youtu.be/xxx）照舊交給 yt-dlp。
 func Detect(input string) Kind {
 	if !IsLocalPath(input) {
+		lower := strings.ToLower(input)
+		if (strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://")) && !IsVideoHost(input) {
+			return Web
+		}
 		return Video
 	}
 	ext := strings.ToLower(filepath.Ext(input))
