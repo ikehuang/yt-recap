@@ -12,6 +12,8 @@ type Meta struct {
 	Channel string
 	// Description 是影片說明或貼文內文（Facebook），只用來核對專有名詞拼法，可留空。
 	Description string
+	// Library 是輸出資料夾既有的標籤與筆記，只放進最後產生筆記的提示詞（分段整理不用）。
+	Library Library
 }
 
 // maxDescription 限制說明文字長度，避免擠壓逐字稿的提示詞空間（Gemini 走命令列參數有上限）。
@@ -36,7 +38,7 @@ func (m Meta) header() string {
 func Summarize(ctx context.Context, p Provider, tmpl Template, meta Meta, transcript, workDir string,
 	onChunk func(string), onStatus func(string)) (string, error) {
 
-	notesFormat := tmpl.Instructions()
+	notesFormat := tmpl.Instructions() + meta.Library.prompt()
 	header := meta.header()
 	maxChars, chunkChars := p.MaxChars, p.ChunkChars
 	if maxChars <= 0 {

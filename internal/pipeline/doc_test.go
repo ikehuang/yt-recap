@@ -4,12 +4,14 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"yt-recap/internal/ai"
 )
 
 func TestBuildDocVideoEmbed(t *testing.T) {
 	info := videoInfo{ID: "dQw4w9WgXcQ", Title: "標題 [官方]", Channel: "頻道", Duration: 60}
-	doc := buildDoc("https://youtu.be/dQw4w9WgXcQ", info, "Whisper", "Claude", "學習筆記", "# 摘要", "", false, time.Now())
-	_, doc, _ = strings.Cut(doc, "---\n\n") // 略過 front matter
+	doc, _ := buildDoc("https://youtu.be/dQw4w9WgXcQ", info, "Whisper", "Claude", "學習筆記", "# 摘要", "", false, time.Now(), ai.Library{})
+	_, doc, _ = strings.Cut(doc, "---\n\n") // 略過 front matter（含 aliases）
 	want := "[![標題 \\[官方\\]](https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg)](https://www.youtube.com/watch?v=dQw4w9WgXcQ)\n\n> 來源："
 	if !strings.HasPrefix(doc, want) {
 		t.Fatalf("文件開頭不對：\n%s", doc)
@@ -68,7 +70,7 @@ func TestBuildDocFrontMatter(t *testing.T) {
 	info := videoInfo{ID: "abc", Title: `說 "AI" 的影片`, Channel: "頻道", Duration: 65}
 	summary := "# 重點\n內容\n\n---\n標籤：#AI #Claude Code #學習方法 #2024 #ai"
 	now := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
-	doc := buildDoc("https://youtu.be/abc", info, "Whisper", "Claude", "學習筆記", summary, "", false, now)
+	doc, name := buildDoc("https://youtu.be/abc", info, "Whisper", "Claude", "學習筆記", summary, "", false, now, ai.Library{})
 	want := `---
 title: "說 \"AI\" 的影片"
 source: "https://youtu.be/abc"
@@ -78,6 +80,8 @@ transcript: "Whisper"
 provider: "Claude"
 template: "學習筆記"
 created: 2026-12-08
+aliases:
+  - "說 \"AI\" 的影片"
 tags:
   - "yt-recap"
   - "youtube"
@@ -95,8 +99,49 @@ tags:
 		t.Fatalf("標籤行與分隔線應從內文移除：\n%s", doc)
 	}
 
-	fb := buildDoc("u", videoInfo{Extractor: "Facebook"}, "", "", "", "沒有標籤", "", false, now)
+	if name != "說 _AI_ 的影片" {
+		t.Fatalf("檔名不對：%q", name)
+	}
+
+	fb, _ := buildDoc("u", videoInfo{Extractor: "Facebook"}, "", "", "", "沒有標籤", "", false, now, ai.Library{})
 	if !strings.Contains(fb, "  - \"facebook\"\n---") || !strings.HasSuffix(fb, "沒有標籤\n") {
 		t.Fatalf("Facebook 網站標籤不對：\n%s", fb)
+	}
+}
+
+func TestBuildDocShortTitleAndRelated(t *testing.T) {
+	info := videoInfo{ID: "x", Title: "眼藥水一定要放冰箱嗎？（#黃奕修醫師）#Shorts #醫師來解答", Channel: "頻道"}
+	lib := ai.Library{Notes: []string{"舊筆記", "另一篇"}, Indexes: []string{"眼科", "專案"}}
+	summary := "# 重點\n內容\n\n短標題：眼藥水怎麼保存\n相關：[[眼科]] [[舊筆記|顯示]] [[不存在]] [[舊筆記]]\n標籤：#眼科 #開源"
+	doc, name := buildDoc("u", info, "Whisper", "Claude", "重點速覽", summary, "逐字稿", true, time.Now(), lib)
+	if name != "眼藥水怎麼保存" {
+		t.Fatalf("應以短標題當檔名：%q", name)
+	}
+	for _, want := range []string{
+		"aliases:\n  - \"眼藥水一定要放冰箱嗎？（#黃奕修醫師）#Shorts #醫師來解答\"\n",
+		"  - \"眼科\"\n  - \"開源工具\"\n---",
+		"內容\n\n---\n## 🔗 相關筆記\n- 主題索引：[[眼科]]\n- [[舊筆記]]\n\n---\n\n## 完整逐字稿",
+	} {
+		if !strings.Contains(doc, want) {
+			t.Fatalf("缺少 %q：\n%s", want, doc)
+		}
+	}
+	if strings.Contains(doc, "不存在") || strings.Contains(doc, "短標題") || strings.Contains(doc, "相關：") {
+		t.Fatalf("附加行應移除、清單外的連結應丟掉：\n%s", doc)
+	}
+}
+
+func TestNoteName(t *testing.T) {
+	cases := []struct{ title, short, want string }{
+		{"眼藥水一定要放冰箱嗎？（#黃奕修醫師）#Shorts #醫師來解答", "", "眼藥水一定要放冰箱嗎？"},
+		{"1204 五款外挂强化 Claude Code 开发能力终稿-15.mp4", "", "1204 五款外挂强化 Claude Code 开发能力终稿-15"},
+		{"很長的原標題", "五款外掛強化 Claude Code", "五款外掛強化 Claude Code"},
+		{"原標題 [官方]", "短", "原標題 官方"},               // 短標題太短不採用
+		{"原標題", "用 a|b 與 #tag 的標題", "用 ab 與 的標題"}, // 連結語法字元拿掉
+	}
+	for _, c := range cases {
+		if got := noteName(c.title, c.short); got != c.want {
+			t.Errorf("noteName(%q, %q) = %q，想要 %q", c.title, c.short, got, c.want)
+		}
 	}
 }

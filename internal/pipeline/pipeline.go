@@ -155,7 +155,8 @@ func Run(ctx context.Context, url string, s config.Settings, r Reporter) (*Resul
 	r.Progress(-1, "AI 整理中…")
 	aiDir := filepath.Join(work, "ai") // 空資料夾，避免 CLI 讀到其他檔案
 	tmpl := ai.FindTemplate(s.Template)
-	meta := ai.Meta{Title: info.Title, Channel: info.Channel}
+	// 輸出資料夾既有的標籤與筆記：讓 AI 沿用標籤、挑相關筆記做雙向連結
+	meta := ai.Meta{Title: info.Title, Channel: info.Channel, Library: ai.LoadLibrary(s.OutputDir)}
 	if !info.isYouTube() {
 		// Facebook 等網站的貼文內文常寫有正確的專案名稱與網址，讓 AI 修正 Whisper 聽錯的專有名詞。
 		// YouTube 說明多半是贊助與連結，先不加。
@@ -171,8 +172,8 @@ func Run(ctx context.Context, url string, s config.Settings, r Reporter) (*Resul
 
 	// 7. 寫入本機 .md
 	r.Step(StepSave, "running", "")
-	doc := buildDoc(url, info, source, provider.Name, tmpl.Name, summary, transcript, s.IncludeTranscript, time.Now())
-	path := uniquePath(filepath.Join(s.OutputDir, fsutil.SafeName(info.Title)+".md"))
+	doc, name := buildDoc(url, info, source, provider.Name, tmpl.Name, summary, transcript, s.IncludeTranscript, time.Now(), meta.Library)
+	path := uniquePath(filepath.Join(s.OutputDir, name+".md"))
 	if err := os.WriteFile(path, []byte(doc), 0o644); err != nil {
 		r.Step(StepSave, "error", err.Error())
 		return nil, err
@@ -371,26 +372,93 @@ func findAudio(work string) string {
 	return ""
 }
 
-func buildDoc(url string, info videoInfo, source, provider, template, summary, transcript string, withTranscript bool, now time.Time) string {
-	body, aiTags := ai.SplitTags(summary)
+// buildDoc 組出完整的 .md 內容，並回傳檔名（不含副檔名）。
+// AI 給的短標題當檔名、原標題放進 aliases；「相關：」裡在 lib 清單內的名稱寫成 [[雙向連結]]。
+func buildDoc(url string, info videoInfo, source, provider, template, summary, transcript string, withTranscript bool, now time.Time, lib ai.Library) (string, string) {
+	body, tr := ai.SplitTrailer(summary)
+	name := noteName(info.Title, tr.ShortTitle)
+	var aliases []string
+	if name != info.Title {
+		aliases = []string{info.Title}
+	}
 	var b strings.Builder
-	b.WriteString(frontMatter(url, info, source, provider, template, now, aiTags))
+	b.WriteString(frontMatter(url, info, source, provider, template, now, aliases, tr.Tags))
 	b.WriteString(videoEmbed(info))
 	fmt.Fprintf(&b, "> 來源：%s\n", url)
 	fmt.Fprintf(&b, "> 頻道：%s｜長度：%s｜逐字稿：%s｜摘要：%s｜版型：%s｜整理日期：%s\n\n",
 		info.Channel, fmtDuration(info.Duration), source, provider, template, now.Format("2006-01-02"))
 	b.WriteString(strings.TrimSpace(body))
 	b.WriteString("\n")
+	b.WriteString(relatedSection(tr.Related, lib, name))
 	if withTranscript {
 		b.WriteString("\n---\n\n## 完整逐字稿\n\n")
 		b.WriteString(transcript)
 		b.WriteString("\n")
 	}
+	return b.String(), name
+}
+
+// videoExt 是 Facebook 等網站常把上傳檔名當標題時留下的副檔名。
+var videoExt = regexp.MustCompile(`(?i)\.(mp4|mov|m4v|mkv|webm|avi)$`)
+
+// hashtag 是標題裡的「#Shorts」「#醫師來解答」這類 hashtag。
+var hashtag = regexp.MustCompile(`#[^\s#（）()「」]*`)
+
+// noteName 決定筆記檔名：優先用 AI 給的短標題，否則用影片標題。
+// 去掉 hashtag、影片副檔名，以及 Obsidian 連結會誤判的 # ^ [ ] |，讓檔名能放進 [[ ]]。
+func noteName(title, short string) string {
+	clean := func(s string) string {
+		s = hashtag.ReplaceAllString(s, "")
+		s = videoExt.ReplaceAllString(strings.TrimSpace(s), "")
+		s = strings.Map(func(r rune) rune {
+			if strings.ContainsRune("#^[]|", r) {
+				return -1
+			}
+			return r
+		}, s)
+		// hashtag 拿掉後常留下空括號
+		s = strings.NewReplacer("（）", "", "()", "").Replace(s)
+		return fsutil.SafeName(s)
+	}
+	if n := []rune(strings.TrimSpace(short)); len(n) >= 4 && len(n) <= 40 {
+		if c := clean(short); c != "untitled" {
+			return c
+		}
+	}
+	return clean(title)
+}
+
+// relatedSection 產生「🔗 相關筆記」段落，只保留 lib 清單裡真的存在的名稱，主題索引排第一。
+func relatedSection(related []string, lib ai.Library, self string) string {
+	var index, notes []string
+	seen := map[string]bool{self: true}
+	for _, n := range related {
+		if seen[n] || !lib.Has(n) {
+			continue
+		}
+		seen[n] = true
+		if lib.IsIndex(n) {
+			index = append(index, n)
+		} else if len(notes) < 3 {
+			notes = append(notes, n)
+		}
+	}
+	if len(index)+len(notes) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("\n---\n## 🔗 相關筆記\n")
+	if len(index) > 0 {
+		b.WriteString("- 主題索引：[[" + strings.Join(index, "]]、[[") + "]]\n")
+	}
+	for _, n := range notes {
+		b.WriteString("- [[" + n + "]]\n")
+	}
 	return b.String()
 }
 
 // frontMatter 產生 Obsidian 用的 YAML 屬性。固定標籤 yt-recap 與網站名稱，其餘是 AI 依內容給的主題標籤。
-func frontMatter(url string, info videoInfo, source, provider, template string, now time.Time, aiTags []string) string {
+func frontMatter(url string, info videoInfo, source, provider, template string, now time.Time, aliases, aiTags []string) string {
 	site := "youtube"
 	if !info.isYouTube() {
 		site = strings.ToLower(info.Extractor)
@@ -406,6 +474,12 @@ func frontMatter(url string, info videoInfo, source, provider, template string, 
 	fmt.Fprintf(&b, "provider: %s\n", yamlStr(provider))
 	fmt.Fprintf(&b, "template: %s\n", yamlStr(template))
 	fmt.Fprintf(&b, "created: %s\n", now.Format("2006-01-02"))
+	if len(aliases) > 0 {
+		b.WriteString("aliases:\n")
+		for _, a := range aliases {
+			fmt.Fprintf(&b, "  - %s\n", yamlStr(a))
+		}
+	}
 	b.WriteString("tags:\n")
 	for _, t := range tags {
 		fmt.Fprintf(&b, "  - %s\n", yamlStr(t))
