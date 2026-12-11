@@ -12,10 +12,12 @@ import { EventsOn } from '../wailsjs/runtime/runtime';
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-const STEPS = [
-  ['info', '影片資訊'], ['subtitles', '尋找字幕'], ['download', '下載音訊'],
-  ['convert', '轉檔'], ['transcribe', 'Whisper 轉錄'], ['summarize', 'AI 整理'], ['save', '儲存筆記'],
-];
+// 步驟名稱；實際要顯示哪些步驟由後端的 steps 事件決定（依來源不同）
+const STEP_LABELS = {
+  info: '影片資訊', subtitles: '尋找字幕', download: '下載音訊',
+  convert: '轉檔', transcribe: 'Whisper 轉錄', summarize: 'AI 整理', save: '儲存筆記',
+};
+const DEFAULT_STEPS = ['info', 'subtitles', 'download', 'convert', 'transcribe', 'summarize', 'save'];
 // 狀態點的形狀由 CSS 依 data-status 畫出；這裡只提供給螢幕閱讀器的文字
 const STATUS_TEXT = { pending: '等待中', running: '進行中', done: '完成', skipped: '略過', error: '失敗' };
 
@@ -184,9 +186,21 @@ function toast(msg) {
 }
 
 // ---------- 處理 ----------
+// renderSteps 畫出步驟清單；已經有狀態的步驟保留原狀態（處理中途換來源時用）
+function renderSteps(ids) {
+  const old = new Map([...document.querySelectorAll('#steps li')].map((li) => [li.dataset.step, li]));
+  $('#steps').innerHTML = ids.map((id) => {
+    const prev = old.get(id);
+    const status = prev?.dataset.status || 'pending';
+    const detail = prev?.querySelector('.detail').textContent || '';
+    return `<li data-step="${esc(id)}" data-status="${status}"><span class="icon" role="img" aria-label="${STATUS_TEXT[status]}"></span>`
+      + `<span>${esc(STEP_LABELS[id] || id)}</span><span class="detail">${esc(detail)}</span></li>`;
+  }).join('');
+}
+
 function resetSteps() {
-  $('#steps').innerHTML = STEPS.map(([id, label]) =>
-    `<li data-step="${id}" data-status="pending"><span class="icon" role="img" aria-label="${STATUS_TEXT.pending}"></span><span>${label}</span><span class="detail"></span></li>`).join('');
+  $('#steps').innerHTML = '';
+  renderSteps(DEFAULT_STEPS);
   setProgress(0, '');
   summaryText = '';
   $('#summary').innerHTML = '';
@@ -228,6 +242,8 @@ EventsOn('job-start', ({ index, total, url }) => {
   $('#job-count').textContent = total > 1 ? `${index + 1} / ${total}` : '';
   resetSteps();
 });
+
+EventsOn('steps', ({ steps }) => renderSteps(steps));
 
 EventsOn('step', ({ step, status, detail }) => {
   const li = $(`#steps li[data-step="${step}"]`);

@@ -6,17 +6,18 @@ import (
 	"time"
 
 	"yt-recap/internal/ai"
+	"yt-recap/internal/source"
 )
 
 func TestBuildDocVideoEmbed(t *testing.T) {
 	info := videoInfo{ID: "dQw4w9WgXcQ", Title: "標題 [官方]", Channel: "頻道", Duration: 60}
-	doc, _ := buildDoc("https://youtu.be/dQw4w9WgXcQ", info, "Whisper", "Claude", "學習筆記", "# 摘要", "", false, time.Now(), ai.Library{})
+	doc, _ := buildDoc(info.content("https://youtu.be/dQw4w9WgXcQ", "Whisper", ""), "Claude", "學習筆記", "# 摘要", false, time.Now(), ai.Library{})
 	_, doc, _ = strings.Cut(doc, "---\n\n") // 略過 front matter（含 aliases）
 	want := "[![標題 \\[官方\\]](https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg)](https://www.youtube.com/watch?v=dQw4w9WgXcQ)\n\n> 來源："
 	if !strings.HasPrefix(doc, want) {
 		t.Fatalf("文件開頭不對：\n%s", doc)
 	}
-	if videoEmbed(videoInfo{}) != "" {
+	if videoEmbed(Content{}) != "" {
 		t.Fatal("沒有影片 ID 時不應產生封面")
 	}
 }
@@ -34,7 +35,7 @@ func TestParseInfoFacebook(t *testing.T) {
 	if info.Channel != "AI 值班中" || info.Extractor != "Facebook" || info.ID != "1202861039348259" {
 		t.Fatalf("欄位不對：%+v", info)
 	}
-	if videoEmbed(info) != "" {
+	if videoEmbed(info.content("u", "", "")) != "" {
 		t.Fatal("Facebook 不應產生 YouTube 封面")
 	}
 	if info.Description != "第一行\n第二行 github.com/ersinkoc/phonebox" {
@@ -70,9 +71,10 @@ func TestBuildDocFrontMatter(t *testing.T) {
 	info := videoInfo{ID: "abc", Title: `說 "AI" 的影片`, Channel: "頻道", Duration: 65}
 	summary := "# 重點\n內容\n\n---\n標籤：#AI #Claude Code #學習方法 #2024 #ai"
 	now := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
-	doc, name := buildDoc("https://youtu.be/abc", info, "Whisper", "Claude", "學習筆記", summary, "", false, now, ai.Library{})
+	doc, name := buildDoc(info.content("https://youtu.be/abc", "Whisper", ""), "Claude", "學習筆記", summary, false, now, ai.Library{})
 	want := `---
 title: "說 \"AI\" 的影片"
+type: video
 source: "https://youtu.be/abc"
 channel: "頻道"
 duration: "1:05"
@@ -103,7 +105,7 @@ tags:
 		t.Fatalf("檔名不對：%q", name)
 	}
 
-	fb, _ := buildDoc("u", videoInfo{Extractor: "Facebook"}, "", "", "", "沒有標籤", "", false, now, ai.Library{})
+	fb, _ := buildDoc(videoInfo{Extractor: "Facebook"}.content("u", "", ""), "", "", "沒有標籤", false, now, ai.Library{})
 	if !strings.Contains(fb, "  - \"facebook\"\n---") || !strings.HasSuffix(fb, "沒有標籤\n") {
 		t.Fatalf("Facebook 網站標籤不對：\n%s", fb)
 	}
@@ -113,7 +115,7 @@ func TestBuildDocShortTitleAndRelated(t *testing.T) {
 	info := videoInfo{ID: "x", Title: "眼藥水一定要放冰箱嗎？（#黃奕修醫師）#Shorts #醫師來解答", Channel: "頻道"}
 	lib := ai.Library{Notes: []string{"舊筆記", "另一篇"}, Indexes: []string{"眼科", "專案"}}
 	summary := "# 重點\n內容\n\n短標題：眼藥水怎麼保存\n相關：[[眼科]] [[舊筆記|顯示]] [[不存在]] [[舊筆記]]\n標籤：#眼科 #開源"
-	doc, name := buildDoc("u", info, "Whisper", "Claude", "重點速覽", summary, "逐字稿", true, time.Now(), lib)
+	doc, name := buildDoc(info.content("u", "Whisper", "逐字稿"), "Claude", "重點速覽", summary, true, time.Now(), lib)
 	if name != "眼藥水怎麼保存" {
 		t.Fatalf("應以短標題當檔名：%q", name)
 	}
@@ -143,5 +145,45 @@ func TestNoteName(t *testing.T) {
 		if got := noteName(c.title, c.short); got != c.want {
 			t.Errorf("noteName(%q, %q) = %q，想要 %q", c.title, c.short, got, c.want)
 		}
+	}
+}
+
+func TestBuildDocTextSource(t *testing.T) {
+	c := Content{Kind: source.Web, Title: "一篇文章", Author: "作者", SiteName: "某網站", Source: "https://example.com/a",
+		Text: "內文", TextSource: "網頁內文"}
+	now := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
+	doc, _ := buildDoc(c, "Claude", "學習筆記", "# 重點\n標籤：#閱讀", false, now, ai.Library{})
+	want := `---
+title: "一篇文章"
+type: web
+source: "https://example.com/a"
+author: "作者"
+site: "某網站"
+provider: "Claude"
+template: "學習筆記"
+created: 2026-12-12
+tags:
+  - "yt-recap"
+  - "web"
+  - "閱讀"
+---
+
+> 來源：https://example.com/a
+> 作者：作者｜網站：某網站｜內文：網頁內文｜摘要：Claude｜版型：學習筆記｜整理日期：2026-12-12
+
+# 重點
+`
+	if doc != want {
+		t.Fatalf("網頁筆記不對：\n%s", doc)
+	}
+	pdf, _ := buildDoc(Content{Kind: source.PDF, Title: "文件", Pages: 3, TextSource: "PDF 文字"}, "", "", "x", false, now, ai.Library{})
+	if !strings.Contains(pdf, "pages: 3\n") || !strings.Contains(pdf, "  - \"pdf\"\n") || strings.Contains(pdf, "duration") {
+		t.Fatalf("PDF 屬性不對：\n%s", pdf)
+	}
+}
+
+func TestStepsFor(t *testing.T) {
+	if got := StepsFor(source.Video); len(got) != 7 || got[0] != StepInfo || got[6] != StepSave {
+		t.Fatalf("影片步驟不對：%v", got)
 	}
 }

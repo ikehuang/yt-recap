@@ -154,7 +154,7 @@ func (a *App) Start(urls []string) error {
 		}
 	}
 	if len(list) == 0 {
-		return errors.New("請輸入至少一個影片網址")
+		return errors.New("請輸入至少一個網址")
 	}
 	a.mu.Lock()
 	if a.cancel != nil {
@@ -242,6 +242,9 @@ type emitter struct {
 
 func (e *emitter) Step(step, status, detail string) {
 	wruntime.EventsEmit(e.ctx, "step", map[string]any{"index": e.index, "step": step, "status": status, "detail": detail})
+}
+func (e *emitter) Steps(ids []string) {
+	wruntime.EventsEmit(e.ctx, "steps", map[string]any{"index": e.index, "steps": ids})
 }
 func (e *emitter) Progress(pct float64, label string) {
 	wruntime.EventsEmit(e.ctx, "progress", map[string]any{"index": e.index, "pct": pct, "label": label})

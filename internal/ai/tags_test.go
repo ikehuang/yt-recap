@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"yt-recap/internal/source"
 )
 
 func TestSplitTags(t *testing.T) {
@@ -61,7 +62,7 @@ func TestNormalizeTags(t *testing.T) {
 }
 
 func TestInstructionsAskForTags(t *testing.T) {
-	ins := FindTemplate("study").Instructions()
+	ins := FindTemplate("study").Instructions(source.Video)
 	if !strings.Contains(ins, "標籤：") || !strings.Contains(ins, "短標題：") {
 		t.Fatal("版型指示應要求輸出短標題與標籤行")
 	}

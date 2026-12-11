@@ -8,10 +8,12 @@ import (
 
 // tagRule 要求 AI 在筆記最後附上短標題與主題標籤，存檔時會移到 YAML front matter（Obsidian 用），不留在內文。
 // 版型指示會再加上 Library.prompt()：沿用既有標籤、在「標籤：」前加「相關：」行。
-const tagRule = `- 筆記最後依序輸出下面兩行（存檔時會移到檔案屬性，不會留在內文）：
-  短標題：8–24 字的繁體中文標題，概括影片主題，會當作檔名。不要 emoji、不要副檔名（如 .mp4），不要 # [ ] | ^ : / 等符號，不要「#Shorts」之類的 hashtag。
+func tagRule(thing string) string {
+	return `- 筆記最後依序輸出下面兩行（存檔時會移到檔案屬性，不會留在內文）：
+  短標題：8–24 字的繁體中文標題，概括` + thing + `主題，會當作檔名。不要 emoji、不要副檔名（如 .mp4），不要 # [ ] | ^ : / 等符號，不要「#Shorts」之類的 hashtag。
   標籤：3–8 個主題標籤，每個以 # 開頭、用空格分隔，例如：標籤：#AI #Claude-Code #學習方法
   標籤用繁體中文或通用的英文名詞，標籤內不可有空格（用 - 連接），不要純數字。「標籤：」這一行之後不要再有其他內容。`
+}
 
 // Trailer 是 AI 輸出最後幾行的附加資訊。
 type Trailer struct {

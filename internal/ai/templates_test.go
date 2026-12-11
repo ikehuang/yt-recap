@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"yt-recap/internal/source"
 )
 
 func useTemplatesDir(t *testing.T, dir string) {
@@ -68,7 +69,7 @@ func TestLoadCustomTemplates(t *testing.T) {
 
 func TestInstructions(t *testing.T) {
 	useTemplatesDir(t, filepath.Join(t.TempDir(), "none"))
-	s := FindTemplate("quick").Instructions()
+	s := FindTemplate("quick").Instructions(source.Video)
 	for _, want := range []string{"繁體中文", "一句話結論", "不要使用 HTML", "修正同音錯字"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("提示詞缺少 %q", want)

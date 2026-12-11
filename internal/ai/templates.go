@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	"yt-recap/internal/source"
 	"yt-recap/internal/tools"
 )
 
@@ -29,15 +30,6 @@ var templatesDir = func() string { return filepath.Join(tools.AppDir(), "templat
 // TemplatesDir 回傳自訂版型資料夾的路徑。
 func TemplatesDir() string { return templatesDir() }
 
-// 所有版型共用的規則。只用 Google 文件匯入時也能保留的 Markdown 元素。
-const commonRules = `規則：
-- 只根據逐字稿內容，不要補充逐字稿沒有的資訊。
-- 逐字稿是語音辨識結果，請依上下文修正同音錯字。
-- 可以用 Markdown 表格、引用區塊（>）、粗體、編號清單與 emoji 小標提升可讀性。
-- 不要使用 HTML、Mermaid 圖表，也不要用程式碼區塊包住整份筆記（上傳 Google 文件時會失去格式）。
-- 直接輸出筆記，不要開場白或結語。
-` + tagRule
-
 // BuiltinTemplates 回傳內建版型。
 func BuiltinTemplates() []Template {
 	return []Template{
@@ -45,7 +37,7 @@ func BuiltinTemplates() []Template {
 			ID: "study", Name: "學習筆記", Description: "完整的學習筆記：重點、詳細筆記、名詞、應用與思考題",
 			Body: `# 一句話重點
 ## 重點摘要（5–8 點）
-## 詳細筆記（依影片段落分小節，保留重要數字、例子、步驟）
+## 詳細筆記（依內容段落分小節，保留重要數字、例子、步驟）
 ## 關鍵名詞（用表格：名詞｜一句解釋）
 ## 可以實際應用的做法
 ## 延伸思考問題（3 題）`,
@@ -53,7 +45,7 @@ func BuiltinTemplates() []Template {
 		{
 			ID: "quick", Name: "重點速覽", Description: "3 分鐘看完：一句話結論、5 個重點、一張總表",
 			Body: `# 💡 一句話結論
-（用一句話說出影片最重要的結論，粗體標出關鍵字）
+（用一句話說出最重要的結論，粗體標出關鍵字）
 
 ## 🔑 5 個重點
 （每點一行，開頭用一個貼切的 emoji，重點詞用粗體，每點不超過 40 字）
@@ -66,14 +58,14 @@ func BuiltinTemplates() []Template {
 		},
 		{
 			ID: "cornell", Name: "康乃爾筆記", Description: "左欄提示問題、右欄筆記、底部總結，適合複習",
-			Body: `# 康乃爾筆記：（影片主題）
+			Body: `# 康乃爾筆記：（主題）
 
 ## 筆記
-（用兩欄表格：線索／問題｜筆記內容。依影片段落排列，8–15 列。
+（用兩欄表格：線索／問題｜筆記內容。依內容段落排列，8–15 列。
 左欄寫成可以自我測驗的短問題或關鍵字；右欄寫具體重點，保留數字、例子與步驟。）
 
 ## 總結
-（3–5 句話，用自己的話總結整支影片）
+（3–5 句話，用自己的話總結全部內容）
 
 ## 自我測驗
 （5 題問答，問題用粗體，答案寫在下一行並以「答：」開頭）`,
@@ -119,7 +111,7 @@ func BuiltinTemplates() []Template {
 （一句話說出講者最想傳達的事）
 
 ## 👤 講者與背景
-（講者是誰、討論的脈絡；逐字稿沒提到就寫「影片未說明」）
+（講者是誰、討論的脈絡；內容沒提到就寫「未說明」）
 
 ## 🧭 主要論點
 （依出現順序，用「### 論點 1：…」分小節，每個論點附上支持的理由、例子或數據）
@@ -128,7 +120,7 @@ func BuiltinTemplates() []Template {
 （3–5 句，用引用區塊「> 」，盡量保留原話並修正錯字）
 
 ## ⚖️ 觀點對照
-（用表格：議題｜講者觀點｜其他觀點或反面意見（逐字稿有提到才寫））
+（用表格：議題｜講者觀點｜其他觀點或反面意見（內容有提到才寫））
 
 ## 🤔 值得思考的問題（3 題）`,
 		},
@@ -213,10 +205,11 @@ func parseTemplate(base, text string) Template {
 	return t
 }
 
-// Instructions 把版型組成完整的格式指示。
-func (t Template) Instructions() string {
-	return "請用繁體中文（台灣用語）把下面的 YouTube 影片逐字稿整理成筆記，使用 Markdown，格式如下：\n\n" +
-		strings.TrimSpace(t.Body) + "\n\n" + commonRules
+// Instructions 把版型組成完整的格式指示，用詞依來源種類調整。
+func (t Template) Instructions(k source.Kind) string {
+	w := wordsFor(k)
+	return "請用繁體中文（台灣用語）把下面的" + w.Intro + "整理成筆記，使用 Markdown，格式如下：\n\n" +
+		strings.TrimSpace(t.Body) + "\n\n" + w.rules()
 }
 
 // ExampleTemplate 是第一次開啟自訂版型資料夾時放進去的範例。

@@ -4,12 +4,17 @@ import (
 	"context"
 	"fmt"
 	"strings"
+
+	"yt-recap/internal/source"
 )
 
-// Meta 是影片資訊，放進提示詞讓 AI 有上下文。
+// Meta 是來源資訊，放進提示詞讓 AI 有上下文。
 type Meta struct {
+	Kind    source.Kind
 	Title   string
-	Channel string
+	Channel string // 影片的頻道，或文章／文件的作者
+	Site    string // 網頁的網站名稱
+	Pages   int    // PDF 頁數
 	// Description 是影片說明或貼文內文（Facebook），只用來核對專有名詞拼法，可留空。
 	Description string
 	// Library 是輸出資料夾既有的標籤與筆記，只放進最後產生筆記的提示詞（分段整理不用）。
@@ -20,7 +25,29 @@ type Meta struct {
 const maxDescription = 2000
 
 func (m Meta) header() string {
-	h := fmt.Sprintf("影片標題：%s\n頻道：%s\n", m.Title, m.Channel)
+	var h string
+	switch m.Kind {
+	case source.Web:
+		h = "文章標題：" + m.Title + "\n"
+		if m.Channel != "" {
+			h += "作者：" + m.Channel + "\n"
+		}
+		if m.Site != "" {
+			h += "網站：" + m.Site + "\n"
+		}
+	case source.PDF:
+		h = "文件標題：" + m.Title + "\n"
+		if m.Channel != "" {
+			h += "作者：" + m.Channel + "\n"
+		}
+		if m.Pages > 0 {
+			h += fmt.Sprintf("頁數：%d\n", m.Pages)
+		}
+	case source.Media:
+		h = "檔案名稱：" + m.Title + "\n"
+	default:
+		h = fmt.Sprintf("影片標題：%s\n頻道：%s\n", m.Title, m.Channel)
+	}
 	d := strings.TrimSpace(m.Description)
 	if d == "" {
 		return h
@@ -38,7 +65,8 @@ func (m Meta) header() string {
 func Summarize(ctx context.Context, p Provider, tmpl Template, meta Meta, transcript, workDir string,
 	onChunk func(string), onStatus func(string)) (string, error) {
 
-	notesFormat := tmpl.Instructions() + meta.Library.prompt()
+	w := wordsFor(meta.Kind)
+	notesFormat := tmpl.Instructions(meta.Kind) + meta.Library.prompt()
 	header := meta.header()
 	maxChars, chunkChars := p.MaxChars, p.ChunkChars
 	if maxChars <= 0 {
@@ -50,20 +78,24 @@ func Summarize(ctx context.Context, p Provider, tmpl Template, meta Meta, transc
 
 	if runeLen(transcript) <= maxChars {
 		onStatus(fmt.Sprintf("由 %s 依「%s」版型整理筆記…", p.Name, tmpl.Name))
-		return Run(ctx, p, notesFormat+"\n\n"+header+"\n<逐字稿>\n"+transcript+"\n</逐字稿>", workDir, onChunk)
+		return Run(ctx, p, notesFormat+"\n\n"+header+"\n<"+w.Text+">\n"+transcript+"\n</"+w.Text+">", workDir, onChunk)
 	}
 
 	parts := splitRunes(transcript, chunkChars)
 	var partials []string
 	for i, part := range parts {
-		onStatus(fmt.Sprintf("逐字稿較長，分段整理 %d / %d…", i+1, len(parts)))
-		prompt := fmt.Sprintf(`以下是一段長影片逐字稿的第 %d / %d 部分。請用繁體中文（台灣用語）整理這一段的詳細重點：
-保留重要數字、例子、步驟與專有名詞，依內容分小節，使用 Markdown。依上下文修正同音錯字。不要開場白。
+		onStatus(fmt.Sprintf("%s較長，分段整理 %d / %d…", w.Text, i+1, len(parts)))
+		fix := ""
+		if w.Spoken {
+			fix = "依上下文修正同音錯字。"
+		}
+		prompt := fmt.Sprintf(`以下是一段長%s%s的第 %d / %d 部分。請用繁體中文（台灣用語）整理這一段的詳細重點：
+保留重要數字、例子、步驟與專有名詞，依內容分小節，使用 Markdown。%s不要開場白。
 
 %s
-<逐字稿第%d段>
+<%s第%d段>
 %s
-</逐字稿第%d段>`, i+1, len(parts), header, i+1, part, i+1)
+</%s第%d段>`, w.Thing, w.Text, i+1, len(parts), fix, header, w.Text, i+1, part, w.Text, i+1)
 		out, err := Run(ctx, p, prompt, workDir, nil)
 		if err != nil {
 			return "", err
@@ -72,7 +104,7 @@ func Summarize(ctx context.Context, p Provider, tmpl Template, meta Meta, transc
 	}
 
 	onStatus("整合各段筆記…")
-	final := notesFormat + "\n\n注意：下面不是逐字稿，而是同一支影片依序分段整理好的重點，請把它們整合成一份完整筆記。\n\n" +
+	final := notesFormat + "\n\n注意：下面不是" + w.Text + "，而是" + w.Same + "依序分段整理好的重點，請把它們整合成一份完整筆記。\n\n" +
 		header + "\n<分段重點>\n" + strings.Join(partials, "\n\n") + "\n</分段重點>"
 	return Run(ctx, p, final, workDir, onChunk)
 }

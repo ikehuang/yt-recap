@@ -49,3 +49,4 @@ func (r testReporter) Step(step, status, detail string) { r.t.Logf("[%s] %s %s",
 func (r testReporter) Progress(float64, string)         {}
 func (r testReporter) Log(line string)                  { r.t.Log(line) }
 func (r testReporter) SummaryChunk(string)              {}
+func (r testReporter) Steps([]string)                   {}
