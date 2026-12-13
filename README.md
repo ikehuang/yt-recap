@@ -33,6 +33,16 @@ YTS_LIVE=1 go test ./internal/pipeline -run TestLive -v  # 端到端：下載 �
 YTS_LIVE=1 go test ./internal/installer -run TestLiveResolve -v  # 查詢真實下載網址與校驗碼（不下載）
 ```
 
+### 更新這台 Mac 上的 app
+
+```bash
+scripts/update-mac.sh          # git pull → 單元測試 → 建置 universal 版 → 取代 /Applications/YT Recap.app → 重新開啟
+scripts/update-mac.sh --dmg    # 另外在 build/bin 打包一份 dmg（給別人安裝用）
+scripts/update-mac.sh --help   # 其他選項：--no-pull、--skip-tests、--build-only、-y
+```
+
+app 執行中時會先詢問再關閉它。設定、歷史紀錄、自訂版型與工具都在 `~/Library/Application Support/YouTubeStudy`，更新不會動到。
+
 ## 專案結構
 
 ```

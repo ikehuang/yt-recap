@@ -16,7 +16,10 @@ GOOS=windows GOARCH=arm64 go build -o /dev/null .   # quick Windows ARM64 compil
 go vet ./... && gofmt -l .
 go test ./internal/...                      # unit tests (no network, no external tools)
 go test ./internal/vtt -run TestToText -v  # single test
+scripts/update-mac.sh [--dmg|--build-only]  # build universal macOS app, replace /Applications/YT Recap.app (asks before quitting it)
 ```
+
+Release dmgs are universal (`-platform darwin/universal`), not the arm64-only output of a plain `wails build`.
 
 Live tests are skipped unless `YTS_LIVE=1`. They call real services and tools:
 - `go test ./internal/ai -run TestLive -v` calls each installed, logged-in AI CLI.
